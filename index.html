@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saber Workshop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a machinist's bench tool — precise, calm, hands-on.
+   IDEA: a lathe spec sheet: the part turns on the bench, its numbers ruled beside it.
+   PICTURE: the live 3D saber, large, centre stage, with the selected part lit.
+   COLOUR and TYPE: steel white ground, graphite ink, one cobalt accent; Archivo throughout.
+   LAYOUT: build stack left, 3D bench centre, part editor right; stacks on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#121418);--panel:light-dark(#ffffff,#1b1e24);--ink:light-dark(#16181d,#e9ebef);--mute:light-dark(#5d6470,#9aa1ad);--rule:light-dark(#dfe2e7,#2c3038);--acc:light-dark(#2443b5,#7d97ff);--warn:light-dark(#b42318,#ff8a80);--ok:light-dark(#1a6b3c,#7fd6a1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:baseline;padding:18px max(3vw,16px) 10px}
+h1{font-size:30px;line-height:1.05;margin:0;font-weight:800}
+.sub{color:var(--mute);font-size:14px}
+.app{display:grid;grid-template-columns:270px minmax(0,1fr) 320px;gap:14px;padding:0 max(3vw,16px) 24px;height:calc(100vh - 78px);min-height:560px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:14px;overflow:auto}
+h2{font-size:16px;margin:0 0 10px;font-weight:800}
+.bench{position:relative;padding:0;overflow:hidden;min-height:420px}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.hud{position:absolute;left:14px;bottom:12px;right:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+.pill{pointer-events:auto;background:var(--panel);border:1px solid var(--rule);border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
+.pill b{font-variant-numeric:tabular-nums}
+.fit.ok{color:var(--ok)}.fit.bad{color:var(--warn)}
+.list{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+.row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;grid-template-areas:'sw nm nm' 'sw mt ct';gap:2px 8px;align-items:center;padding:8px 8px 8px 10px;border:1px solid var(--rule);border-radius:9px;cursor:pointer}.row .sw{grid-area:sw;align-self:start;margin-top:3px}.row .nm{grid-area:nm}.row .meta{grid-area:mt}.row .ctl{grid-area:ct}
+.row.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.sw{width:14px;height:14px;border-radius:4px;border:1px solid var(--rule)}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--mute);font-size:12px}
+.ctl{display:flex;gap:2px}
+button,select,input[type=text]{font:inherit;color:inherit}
+button{background:transparent;border:1px solid var(--rule);border-radius:8px;min-height:36px;min-width:36px;padding:0 10px;cursor:pointer}
+button:hover{border-color:var(--acc)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ctl button{min-height:28px;min-width:26px;padding:0 4px;font-size:12px}.meta{white-space:nowrap}
+.primary{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+select,input[type=text]{width:100%;min-height:40px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:12px}
+fieldset{border:1px solid var(--rule);border-radius:10px;margin:0 0 10px;padding:8px 10px 10px}
+legend{font-weight:600;padding:0 4px;display:flex;gap:6px;align-items:center}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) 66px;gap:4px 8px;align-items:center;margin:6px 0}
+.sl label{font-size:13px;color:var(--mute);grid-column:1/-1}
+.sl output{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--acc);height:24px}
+input[type=color]{width:44px;height:36px;border:1px solid var(--rule);border-radius:8px;background:none;padding:2px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.note{font-size:12.5px;color:var(--mute)}
+.warn{color:var(--warn);font-size:13px;margin:6px 0}
+textarea{width:100%;min-height:120px;font:12.5px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+@media(max-width:1100px){.app{grid-template-columns:240px minmax(0,1fr);height:auto}.edit{grid-column:1/-1}.bench{height:70vh}}
+@media(max-width:700px){.app{grid-template-columns:minmax(0,1fr)}.bench{order:-1;height:62vh}}
+</style>
+</head>
+<body>
+<header><h1>Saber Workshop</h1><span class="sub">Design parts, stack a saber, then copy the recipe to Claude for print-ready files.</span></header>
+<main class="app">
+  <section class="card" aria-label="Build stack">
+    <h2>Your saber</h2>
+    <p class="note" style="margin-top:-4px">Pommel first, emitter last.</p>
+    <ul class="list" id="stack"></ul>
+    <div class="add"><select id="addSel" aria-label="Part to add"></select><button id="addBtn" class="primary">Add</button></div>
+    <div class="actions"><button id="newBlank">+ Blank part</button><button id="resetBuild">Reset build</button></div>
+    <h2 style="margin-top:14px">Recipe</h2>
+    <div class="actions"><button id="copyPart" class="primary">Copy part recipe</button><button id="copyBuild">Copy whole build</button></div>
+    <p class="note" id="copyMsg">Paste it to Claude in chat. Claude adds the joint, blade bore and checks, then sends the STL.</p>
+    <textarea id="recipe" aria-label="Recipe text" readonly></textarea>
+  </section>
+  <section class="card bench" aria-label="3D preview">
+    <canvas id="view"></canvas>
+    <div class="hud">
+      <span class="pill">Length <b id="lenOut">0</b> mm</span>
+      <span class="pill fit" id="fitOut">Blade fit</span>
+      <button class="pill" id="bladeBtn" aria-pressed="false">Show blade</button>
+      <button class="pill" id="focusBtn" aria-pressed="false">Focus part</button>
+      <span class="pill note">Drag to turn · scroll to zoom</span>
+    </div>
+  </section>
+  <section class="card edit" aria-label="Part editor" id="editor"></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const BORE=13.25, MINWALL_R=14.65, SOCK_R=17.75, SOCK_Z=12.5, SEAT=22;
+const TYPES=['Pommel','Grip','Activator','Collar','Neck','Spacer','Emitter'];
+const blank=(type='Grip',len=60)=>({name:'New '+type,series:'Custom',type,len,od:44,color:'#9aa0a8',
+  taper:{on:false,tip:8,len:24},flareTop:{on:false,amt:3,len:8},flareBot:{on:false,amt:3,len:6},
+  bulge:{on:false,at:0.5,amt:2.5,w:4},grooves:{on:false,n:5,depth:1.6,w:3},ribs:{on:false,pitch:3,depth:1,from:6,to:6},
+  flutes:{on:false,n:8,depth:1.2,w:10,from:6,to:6},knurl:{on:false,depth:0.9,from:8,to:8},
+  panels:{on:false,n:3,raise:1.5,ang:24,from:10,to:10,slot:true},crown:{on:false,n:6,depth:6,w:22}});
+const P=(o)=>{const b=blank(o.type,o.len);for(const k in o){b[k]=(typeof o[k]==='object'&&!Array.isArray(o[k]))?Object.assign(b[k],o[k]):o[k]}return b};
+const PRESETS=[
+ P({name:'Spire Pommel',series:'Spire',type:'Pommel',len:48,color:'#2b2d31',taper:{on:true,tip:4,len:28},flutes:{on:true,n:8,depth:1.4,w:12,from:6,to:22},grooves:{on:true,n:1,depth:1,w:2}}),
+ P({name:'Still Pommel',series:'Still',type:'Pommel',len:40,color:'#9aa0a8',taper:{on:true,tip:16,len:6},grooves:{on:true,n:1,depth:1.2,w:3}}),
+ P({name:'Gale Grip 75',series:'Gale',type:'Grip',len:75,color:'#c9822f',grooves:{on:true,n:9,depth:2.6,w:4.2}}),
+ P({name:'Coil Grip 90',series:'Coil',type:'Grip',len:90,color:'#2b2d31',ribs:{on:true,pitch:3,depth:2,from:6,to:6}}),
+ P({name:'Vault Grip 70',series:'Vault',type:'Grip',len:70,color:'#7f858d',panels:{on:true,n:3,raise:1.5,ang:24,from:10,to:10,slot:true}}),
+ P({name:'Knurl Grip 70',series:'Still',type:'Grip',len:70,color:'#3a3d42',knurl:{on:true,depth:0.9,from:8,to:8}}),
+ P({name:'Vault Activator 50',series:'Vault',type:'Activator',len:50,color:'#9aa0a8',panels:{on:true,n:1,raise:3,ang:18,from:14,to:14,slot:false},flutes:{on:true,n:2,depth:1.4,w:8,from:6,to:6}}),
+ P({name:'Bloom Collar 20',series:'Bloom',type:'Collar',len:20,color:'#c9822f',bulge:{on:true,at:0.65,amt:2.5,w:3.5}}),
+ P({name:'Coil Neck 24',series:'Coil',type:'Neck',len:24,color:'#9aa0a8',od:40,ribs:{on:true,pitch:2.5,depth:1.8,from:3,to:3}}),
+ P({name:'Gale Spacer 12',series:'Gale',type:'Spacer',len:12,color:'#2b2d31',grooves:{on:true,n:1,depth:1.6,w:3}}),
+ P({name:'Crown Emitter 36',series:'Crown',type:'Emitter',len:36,color:'#b0b6be',flareTop:{on:true,amt:3,len:10},crown:{on:true,n:6,depth:6,w:22},grooves:{on:true,n:2,depth:1,w:2}}),
+ P({name:'Still Emitter 30',series:'Still',type:'Emitter',len:30,color:'#b0b6be',flareTop:{on:true,amt:1.5,len:4},grooves:{on:true,n:1,depth:0.9,w:1.8}})
+];
+const clone=o=>JSON.parse(JSON.stringify(o));
+const byName=n=>PRESETS.find(p=>p.name===n);
+let build, sel=0, showBlade=false, focus=false;
+const DEF=()=>['Spire Pommel','Gale Grip 75','Vault Activator 50','Gale Spacer 12','Bloom Collar 20','Crown Emitter 36'].map(n=>clone(byName(n)));
+try{build=JSON.parse(localStorage.getItem('hw-build')||'null')}catch(e){build=null}
+if(!Array.isArray(build)||!build.length)build=DEF();
+const save=()=>{try{localStorage.setItem('hw-build',JSON.stringify(build))}catch(e){}};
+
+/* ---------- radius model (mm) ---------- */
+const ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+function radius(p,th,z){
+  const R=p.od/2,L=p.len;let r=R;
+  if(p.taper.on&&p.type==='Pommel'){r=p.taper.tip/2+(R-p.taper.tip/2)*ss(0,p.taper.len,z)}
+  if(p.flareTop.on)r+=p.flareTop.amt*ss(L-p.flareTop.len,L-p.flareTop.len*0.4,z);
+  if(p.flareBot.on)r+=p.flareBot.amt*(1-ss(p.flareBot.len*0.4,p.flareBot.len,z));
+  if(p.bulge.on){const c=p.bulge.at*L;r+=p.bulge.amt*Math.exp(-(((z-c)/p.bulge.w)**2))}
+  const g=p.grooves;if(g.on&&g.n>0){const m=Math.max(g.w,L*0.08),step=g.n>1?(L-2*m)/(g.n-1):0;for(let i=0;i<g.n;i++){const c=g.n>1?m+i*step:L/2,x=Math.abs(z-c)/(g.w/2);if(x<1)r-=g.depth*Math.sqrt(1-x*x)}}
+  const rb=p.ribs;if(rb.on&&z>rb.from&&z<L-rb.to)r-=rb.depth*(0.5-0.5*Math.cos(2*Math.PI*(z-rb.from)/rb.pitch));
+  const f=p.flutes;if(f.on&&z>f.from&&z<L-f.to&&f.n>0){const per=2*Math.PI/f.n,hw=f.w*Math.PI/360;let d=((th%per)+per)%per;d=Math.min(d,per-d);if(d<hw)r-=f.depth*(1-(d/hw)**2)}
+  const k=p.knurl;if(k.on&&z>k.from&&z<L-k.to){const n=36,u1=((th*n/(2*Math.PI))+(z/12)*6)%1,u2=(((th*n/(2*Math.PI))-(z/12)*6)%1+1)%1,tri=u=>1-2*Math.abs(u-0.5);r-=k.depth*(1-Math.min(tri(u1),tri(u2)))}
+  const pn=p.panels;if(pn.on&&pn.n>0&&z>pn.from&&z<L-pn.to){const per=2*Math.PI/pn.n,hw=pn.ang*Math.PI/180;let d=((th%per)+per)%per;d=Math.min(d,per-d);if(d<hw){const e=Math.min(1,Math.min(z-pn.from,L-pn.to-z)/pn.raise);r+=pn.raise*e;if(pn.slot&&d<hw*0.3&&z>pn.from+5&&z<L-pn.to-5)r-=pn.raise+0.1}}
+  const c=p.crown;if(c.on&&p.type==='Emitter'&&z>L-c.depth&&c.n>0){const per=2*Math.PI/c.n,hw=c.w*Math.PI/360;let d=((th%per)+per)%per;d=Math.min(d,per-d);if(d<hw)return -1}
+  return r;
+}
+function checks(p){
+  const w=[];let minR=99,minSock=99;
+  for(let z=0;z<=p.len;z+=0.5)for(let i=0;i<48;i++){const th=i/48*2*Math.PI,r=radius(p,th,z);if(r<0)continue;
+    if(!(p.type==='Pommel'&&z<p.len-SEAT-4))minR=Math.min(minR,r);
+    if(p.type!=='Pommel'&&z<SOCK_Z)minSock=Math.min(minSock,r)}
+  if(minR<MINWALL_R)w.push(`Too thin: narrowest point is ${(minR*2).toFixed(1)} mm across; needs at least ${(MINWALL_R*2).toFixed(1)} mm around the blade bore.`);
+  if(p.type!=='Pommel'&&minSock<SOCK_R)w.push(`Socket end (bottom ${SOCK_Z} mm) is ${(minSock*2).toFixed(1)} mm; Claude will add a thin collar there (needs ${(SOCK_R*2).toFixed(1)}).`);
+  if(p.type==='Pommel'&&p.len<SEAT+6)w.push('Pommel is short for the 22 mm blade seat.');
+  return w;
+}
+/* ---------- three.js ---------- */
+const cv=document.getElementById('view');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(32,1,1,5000);
+scene.add(new THREE.HemisphereLight(0xffffff,0x40444c,0.9));
+const key=new THREE.DirectionalLight(0xffffff,0.85);key.position.set(300,400,500);scene.add(key);
+const rim=new THREE.DirectionalLight(0xbcc8ff,0.45);rim.position.set(-400,200,-300);scene.add(rim);
+const group=new THREE.Group();scene.add(group);
+let yaw=0.6,pitch=0.12,dist=900,target=new THREE.Vector3();
+function partGeo(p){
+  const NT=p.knurl.on?144:112, dz=0.5, L=p.len, NZ=Math.max(2,Math.ceil(L/dz)), pos=[],idx=[];
+  const ring=(z,rf)=>{for(let i=0;i<NT;i++){const th=i/NT*2*Math.PI;let r=rf(th,z);pos.push(r*Math.cos(th),z,r*Math.sin(th))}};
+  // outer surface (crown cut shown as dropping to the bore)
+  for(let j=0;j<=NZ;j++){const z=j/NZ*L;ring(z,(th,z)=>{const r=radius(p,th,z);return r<0?BORE+0.6:r})}
+  const outerRows=NZ+1;
+  const inner0=pos.length/3;
+  const zin0=p.type==='Pommel'?L-SEAT:0;
+  ring(zin0,()=>BORE);ring(L,()=>BORE);
+  const quad=(a,b,c,d,f)=>f?idx.push(a,c,b,a,d,c):idx.push(a,b,c,a,c,d);
+  for(let j=0;j<NZ;j++)for(let i=0;i<NT;i++){const i2=(i+1)%NT,a=j*NT+i,b=j*NT+i2,c=(j+1)*NT+i2,d=(j+1)*NT+i;quad(a,b,c,d,false)}
+  for(let i=0;i<NT;i++){const i2=(i+1)%NT;quad(inner0+i,inner0+i2,inner0+NT+i2,inner0+NT+i,true)}
+  const top=(outerRows-1)*NT;for(let i=0;i<NT;i++){const i2=(i+1)%NT;quad(top+i,top+i2,inner0+NT+i2,inner0+NT+i,true)}
+  // bottom: annulus (or solid cap for pommel)
+  if(p.type==='Pommel'){const c=pos.length/3;pos.push(0,0,0);for(let i=0;i<NT;i++){idx.push(c,(i+1)%NT,i)}
+    const c2=pos.length/3;pos.push(0,zin0,0);for(let i=0;i<NT;i++)idx.push(c2,inner0+i,inner0+(i+1)%NT)}
+  else for(let i=0;i<NT;i++){const i2=(i+1)%NT;quad(i,i2,inner0+i2,inner0+i,false)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g;
+}
+const geoCache=new Map();
+function rebuild(){
+  while(group.children.length){const m=group.children.pop();m.material.dispose()}
+  let y=0;
+  build.forEach((p,i)=>{const k=JSON.stringify(p);let g=geoCache.get(k);if(!g){g=partGeo(p);geoCache.set(k,g);if(geoCache.size>60){const f=geoCache.keys().next().value;geoCache.get(f).dispose();geoCache.delete(f)}}
+    const mat=new THREE.MeshStandardMaterial({color:p.color,metalness:0.25,roughness:0.55,emissive:i===sel?new THREE.Color(0x2443b5):new THREE.Color(0),emissiveIntensity:i===sel?0.18:0,side:THREE.DoubleSide});
+    const m=new THREE.Mesh(g,mat);m.position.y=y;group.add(m);p._y=y;y+=p.len});
+  if(showBlade){const bl=new THREE.Mesh(new THREE.CylinderGeometry(6,12.5,760,48,1,true),new THREE.MeshStandardMaterial({color:0x8fd14f,transparent:true,opacity:0.55,roughness:0.4,side:THREE.DoubleSide}));bl.position.y=y-4+380;group.add(bl)}
+  group.position.y=-y/2;
+  const tot=build.reduce((s,p)=>s+p.len,0);
+  document.getElementById('lenOut').textContent=tot.toFixed(0);
+  const fo=document.getElementById('fitOut'), pom=build[0], em=build[build.length-1];
+  if(build.length<2||pom.type!=='Pommel'||em.type!=='Emitter'){fo.className='pill fit bad';fo.textContent='Needs a pommel first and an emitter last'}
+  else{const cav=SEAT+build.slice(1,-1).reduce((s,p)=>s+p.len,0)+em.len-4.5;const ok=cav>=205;fo.className='pill fit '+(ok?'ok':'bad');fo.textContent=ok?`Blade fits · ${cav.toFixed(0)} mm cavity`:`Blade won't fit · ${cav.toFixed(0)} of 205 mm — add ${Math.ceil(205-cav)} mm`}
+  frame();
+}
+function frame(){
+  const tot=build.reduce((s,p)=>s+p.len,0)+(showBlade?760:0);
+  if(focus&&build[sel]){const p=build[sel];target.set(0,group.position.y+p._y+p.len/2,0);dist=Math.max(160,p.len*4)}
+  else{target.set(0,showBlade?group.position.y+(tot-760)/2+380*0.0+ (tot-760)/2*0:0,0);target.y=showBlade?group.position.y+tot/2:0;dist=Math.max(320,tot*2.35)}
+  draw();
+}
+function draw(){
+  const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+  renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+  cam.position.set(target.x+dist*Math.cos(pitch)*Math.sin(yaw),target.y+dist*Math.sin(pitch),target.z+dist*Math.cos(pitch)*Math.cos(yaw));
+  cam.lookAt(target);renderer.render(scene,cam);
+}
+const ro=new ResizeObserver(draw);ro.observe(cv);
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;yaw-=(e.clientX-drag.x)*0.008;pitch=Math.max(-1.2,Math.min(1.2,pitch+(e.clientY-drag.y)*0.006));drag={x:e.clientX,y:e.clientY};draw()});
+cv.addEventListener('pointerup',()=>{drag=null;cv.style.cursor='grab'});
+cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(80,Math.min(4000,dist*(1+e.deltaY*0.001)));draw()},{passive:false});
+
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('addSel').innerHTML=PRESETS.map((p,i)=>`<option value="${i}">${esc(p.name)} · ${p.len} mm</option>`).join('');
+function renderStack(){
+  $('stack').innerHTML=build.map((p,i)=>`<li class="row${i===sel?' sel':''}" data-i="${i}" tabindex="0"><span class="sw" style="background:${esc(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="meta">${esc(p.type)} · ${p.len} mm</span><span class="ctl"><button data-a="up" aria-label="Move up">↑</button><button data-a="dn" aria-label="Move down">↓</button><button data-a="dup" aria-label="Duplicate">⧉</button><button data-a="rm" aria-label="Remove">✕</button></span></li>`).join('');
+}
+$('stack').addEventListener('click',e=>{const li=e.target.closest('.row');if(!li)return;const i=+li.dataset.i,a=e.target.dataset.a;
+  if(a==='up'&&i>0){[build[i-1],build[i]]=[build[i],build[i-1]];sel=i-1}
+  else if(a==='dn'&&i<build.length-1){[build[i+1],build[i]]=[build[i],build[i+1]];sel=i+1}
+  else if(a==='dup'){build.splice(i+1,0,clone(build[i]));build[i+1].name+=' copy';sel=i+1}
+  else if(a==='rm'){if(build.length>1){build.splice(i,1);sel=Math.min(sel,build.length-1)}}
+  else sel=i;
+  update()});
+$('stack').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('row')){sel=+e.target.dataset.i;update()}});
+$('addBtn').addEventListener('click',()=>{const p=clone(PRESETS[+$('addSel').value]);const at=build.length&&build[build.length-1].type==='Emitter'&&p.type!=='Emitter'?build.length-1:build.length;build.splice(at,0,p);sel=at;update()});
+$('newBlank').addEventListener('click',()=>{const at=build.length&&build[build.length-1].type==='Emitter'?build.length-1:build.length;build.splice(at,0,blank());sel=at;update()});
+$('resetBuild').addEventListener('click',()=>{build=DEF();sel=0;update()});
+$('bladeBtn').addEventListener('click',e=>{showBlade=!showBlade;e.currentTarget.setAttribute('aria-pressed',showBlade);e.currentTarget.textContent=showBlade?'Hide blade':'Show blade';rebuild()});
+$('focusBtn').addEventListener('click',e=>{focus=!focus;e.currentTarget.setAttribute('aria-pressed',focus);e.currentTarget.textContent=focus?'Whole saber':'Focus part';frame()});
+
+const S=(path,label,min,max,step,unit='mm')=>({path,label,min,max,step,unit});
+const FEATS=[
+ ['taper','Taper to a point (pommel)',[S('tip','Tip diameter',2,40,0.5),S('len','Taper length',4,60,1)],'Pommel'],
+ ['flareTop','Flare at top',[S('amt','Flare out',0.5,6,0.25),S('len','Flare length',2,20,0.5)]],
+ ['flareBot','Flare at bottom',[S('amt','Flare out',0.5,6,0.25),S('len','Flare length',2,20,0.5)]],
+ ['bulge','Raised band',[S('at','Position (0 bottom · 1 top)',0.05,0.95,0.01,''),S('amt','Height',-3,4,0.25),S('w','Width',1.5,15,0.5)]],
+ ['grooves','Grooves',[S('n','Count',1,16,1,''),S('depth','Depth',0.4,3,0.1),S('w','Width',1,8,0.2)]],
+ ['ribs','Fine ribs',[S('pitch','Spacing',1.5,8,0.25),S('depth','Depth',0.4,2.5,0.1),S('from','Plain at bottom',0,30,1),S('to','Plain at top',0,30,1)]],
+ ['flutes','Lengthwise flutes',[S('n','Count',1,24,1,''),S('depth','Depth',0.4,2.5,0.1),S('w','Width',4,40,1,'°'),S('from','Start from bottom',0,40,1),S('to','Stop from top',0,40,1)]],
+ ['knurl','Diamond knurl',[S('depth','Depth',0.3,1.5,0.1),S('from','Plain at bottom',0,30,1),S('to','Plain at top',0,30,1)]],
+ ['panels','Raised panels',[S('n','Count',1,6,1,''),S('raise','Raise',0.5,4,0.25),S('ang','Panel width',6,55,1,'°'),S('from','Start from bottom',2,40,1),S('to','Stop from top',2,40,1)]],
+ ['crown','Notched top (emitter)',[S('n','Notches',3,12,1,''),S('depth','Depth',2,14,0.5),S('w','Width',6,40,1,'°')],'Emitter']
+];
+function renderEditor(){
+  const p=build[sel];if(!p){$('editor').innerHTML='';return}
+  const w=checks(p);
+  $('editor').innerHTML=`<h2>Edit part</h2>
+   <div class="sl"><label for="f-name">Name</label><input type="text" id="f-name" value="${esc(p.name)}" style="grid-column:1/-1"></div>
+   <div class="two"><div class="sl"><label for="f-type">Type</label><select id="f-type" style="grid-column:1/-1">${TYPES.map(t=>`<option${t===p.type?' selected':''}>${t}</option>`).join('')}</select></div>
+   <div class="sl"><label for="f-color">Print colour</label><input type="color" id="f-color" value="${esc(p.color)}"></div></div>
+   ${sl('len','Length',8,140,1,'mm',p.len)}${sl('od','Body diameter',36,52,0.5,'mm',p.od)}
+   ${w.map(x=>`<p class="warn">${esc(x)}</p>`).join('')}
+   ${FEATS.filter(f=>!f[3]||f[3]===p.type).map(([k,lab,sls])=>`<fieldset><legend><input type="checkbox" id="on-${k}" data-k="${k}"${p[k].on?' checked':''}><label for="on-${k}">${lab}</label></legend>${p[k].on?sls.map(s=>sl(k+'.'+s.path,s.label,s.min,s.max,s.step,s.unit,p[k][s.path])).join('')+(k==='panels'?`<label class="note"><input type="checkbox" id="pslot"${p.panels.slot?' checked':''}> Recessed slot in each panel</label>`:''):''}</fieldset>`).join('')}
+   <p class="note">Joints, the 26.5 mm blade bore, pommel seat and emitter mouth are added automatically when Claude builds the file.</p>`;
+  bindEditor();
+}
+const sl=(path,label,min,max,step,unit,val)=>{const id='s-'+path.replace('.','-');return `<div class="sl"><label for="${id}">${label}</label><input type="range" id="${id}" data-p="${path}" min="${min}" max="${max}" step="${step}" value="${val}"><output for="${id}">${(+val).toFixed(step<1?(step<0.1?2:1):0)}${unit?' '+unit:''}</output></div>`};
+let tmr;
+function bindEditor(){
+  const p=build[sel],ed=$('editor');
+  ed.querySelectorAll('input[type=range]').forEach(r=>r.addEventListener('input',()=>{const [a,b]=r.dataset.p.split('.');const v=+r.value;if(b)p[a][b]=v;else p[a]=v;
+    const st=+r.step;r.nextElementSibling.textContent=v.toFixed(st<1?(st<0.1?2:1):0)+(r.nextElementSibling.textContent.match(/ (mm|°)$/)?.[0]||'');
+    clearTimeout(tmr);tmr=setTimeout(()=>{rebuild();renderStack();save();showRecipe();const w=checks(p);ed.querySelectorAll('.warn').forEach(x=>x.remove());const anchor=ed.querySelector('fieldset');w.forEach(t=>{const el=document.createElement('p');el.className='warn';el.textContent=t;anchor.before(el)})},60)}));
+  ed.querySelectorAll('legend input[type=checkbox]').forEach(c=>c.addEventListener('change',()=>{p[c.dataset.k].on=c.checked;update()}));
+  const ps=$('pslot');if(ps)ps.addEventListener('change',()=>{p.panels.slot=ps.checked;update()});
+  $('f-name').addEventListener('input',e=>{p.name=e.target.value;renderStack();save();showRecipe()});
+  $('f-type').addEventListener('change',e=>{p.type=e.target.value;update()});
+  $('f-color').addEventListener('input',e=>{p.color=e.target.value;rebuild();renderStack();save();showRecipe()});
+}
+const strip=p=>{const o={name:p.name,series:p.series,type:p.type,len:p.len,od:p.od,color:p.color};for(const [k] of FEATS)if(p[k].on){const c=Object.assign({},p[k]);delete c.on;o[k]=c}return o};
+function showRecipe(){$('recipe').value=JSON.stringify({hiltwright_recipe:1,part:strip(build[sel])},null,1)}
+async function copy(txt,msg){$('recipe').value=txt;try{await navigator.clipboard.writeText(txt);$('copyMsg').textContent=msg+' Paste it to Claude in chat.'}catch(e){$('recipe').select();$('copyMsg').textContent='Copy blocked here — the text is selected below; press Ctrl/Cmd+C.'}}
+$('copyPart').addEventListener('click',()=>copy(JSON.stringify({hiltwright_recipe:1,part:strip(build[sel])},null,1),'Part recipe copied.'));
+$('copyBuild').addEventListener('click',()=>copy(JSON.stringify({hiltwright_recipe:1,build:build.map(strip)},null,1),'Build recipe copied.'));
+function update(){renderStack();renderEditor();rebuild();save();showRecipe()}
+update();
+}
+</script>
+</body>
+</html>
