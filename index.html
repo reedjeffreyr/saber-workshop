@@ -115,6 +115,7 @@ const PRESETS=[
  P({name:'Still Pommel',series:'Still',type:'Pommel',len:40,color:'#9aa0a8',taper:{on:true,tip:16,len:6},grooves:{on:true,n:1,depth:1.2,w:3}}),
  P({name:'Gale Grip 75',series:'Gale',type:'Grip',len:75,color:'#c9822f',grooves:{on:true,n:9,depth:2.6,w:4.2}}),
  P({name:'Coil Grip 90',series:'Coil',type:'Grip',len:90,color:'#2b2d31',ribs:{on:true,pitch:3,depth:2,from:6,to:6}}),
+ P({name:'Still Grip 160',series:'Still',type:'Grip',len:160,color:'#9aa0a8',grooves:{on:true,n:2,depth:1,w:2}}),
  P({name:'Vault Grip 70',series:'Vault',type:'Grip',len:70,color:'#7f858d',panels:{on:true,n:3,raise:1.5,ang:24,from:10,to:10,slot:true}}),
  P({name:'Knurl Grip 70',series:'Still',type:'Grip',len:70,color:'#3a3d42',knurl:{on:true,depth:0.9,from:8,to:8}}),
  P({name:'Vault Activator 50',series:'Vault',type:'Activator',len:50,color:'#9aa0a8',panels:{on:true,n:1,raise:3,ang:18,from:14,to:14,slot:false},flutes:{on:true,n:2,depth:1.4,w:8,from:6,to:6}}),
@@ -128,7 +129,7 @@ const PRESETS=[
 const clone=o=>JSON.parse(JSON.stringify(o));
 const byName=n=>PRESETS.find(p=>p.name===n);
 let build, sel=0, showBlade=false, focus=false, bladeLen=760;
-const DEF=()=>['Spire Pommel','Gale Grip 75','Vault Activator 50','Gale Spacer 12','Bloom Collar 20','Crown Emitter 36'].map(n=>clone(byName(n)));
+const DEF=()=>['Still Pommel','Still Grip 160','Still Emitter 30'].map(n=>clone(byName(n)));
 try{build=JSON.parse(localStorage.getItem('hw-build')||'null')}catch(e){build=null}
 if(!Array.isArray(build)||!build.length)build=DEF();
 const save=()=>{try{localStorage.setItem('hw-build',JSON.stringify(build))}catch(e){}};
@@ -269,7 +270,7 @@ function renderEditor(){
    <div class="sl"><label for="f-name">Name</label><input type="text" id="f-name" value="${esc(p.name)}" style="grid-column:1/-1"></div>
    <div class="two"><div class="sl"><label for="f-type">Type</label><select id="f-type" style="grid-column:1/-1">${TYPES.map(t=>`<option${t===p.type?' selected':''}>${t}</option>`).join('')}</select></div>
    <div class="sl"><label for="f-color">Print colour</label><input type="color" id="f-color" value="${esc(p.color)}"></div></div>
-   ${sl('len','Length',8,140,1,'mm',p.len)}${sl('od','Body diameter',36,52,0.5,'mm',p.od)}
+   ${sl('len','Length',8,200,1,'mm',p.len)}${sl('od','Body diameter',36,52,0.5,'mm',p.od)}
    ${w.map(x=>`<p class="warn">${esc(x)}</p>`).join('')}
    ${FEATS.filter(f=>!f[3]||f[3]===p.type).map(([k,lab,sls])=>`<fieldset><legend><input type="checkbox" id="on-${k}" data-k="${k}"${p[k].on?' checked':''}><label for="on-${k}">${lab}</label></legend>${p[k].on?sls.map(s=>sl(k+'.'+s.path,s.label,s.min,s.max,s.step,s.unit,p[k][s.path])).join('')+(k==='panels'?`<label class="note"><input type="checkbox" id="pslot"${p.panels.slot?' checked':''}> Recessed slot in each panel</label>`:''):''}</fieldset>`).join('')}
    <p class="note">Joints, the 26.5 mm blade bore, pommel seat and emitter mouth are added automatically when Claude builds the file.</p>`;
