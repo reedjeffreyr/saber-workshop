@@ -65,7 +65,10 @@ textarea{width:100%;min-height:120px;font:12.5px/1.4 ui-monospace,Menlo,monospac
     <h2>Your saber</h2>
     <p class="note" style="margin-top:-4px">Pommel first, emitter last.</p>
     <ul class="list" id="stack"></ul>
+    <div class="sl" style="margin-bottom:0"><label for="addType">Add a part</label></div>
+    <div class="add"><select id="addType" aria-label="Part category"></select><span></span></div>
     <div class="add"><select id="addSel" aria-label="Part to add"></select><button id="addBtn" class="primary">Add</button></div>
+    <p class="note" id="addHint" style="margin-top:-6px"></p>
     <div class="actions"><button id="newBlank">+ Blank part</button><button id="resetBuild">Reset build</button></div>
     <div class="sl"><label for="printerH">Printer build height (the blade prints standing up)</label><select id="printerH" style="grid-column:1/-1">
       <option value="250">250 mm · Anycubic Kobra 3, most full-size printers</option>
@@ -96,6 +99,10 @@ textarea{width:100%;min-height:120px;font:12.5px/1.4 ui-monospace,Menlo,monospac
 {
 const BORE=13.25, MINWALL_R=14.65, SOCK_R=17.75, SOCK_Z=12.5, SEAT=22;
 /* own blade v5.2: 4 nested tapered tubes, collapsed = cavity - 2, 35 mm locked overlap, outer tube shows from 51 mm up */
+/* blade-stability limits: emitter needs a 40 mm tapered throat (+14 mm for the socket) -> 54 mm minimum;
+   pommel needs the 22 mm blade seat plus a floor; crown notches limited so the throat keeps its grip */
+const MIN_LEN={Emitter:54,Pommel:30}, MAX_CROWN=8;
+const clampPart=p=>{const m=MIN_LEN[p.type]||8;if(p.len<m)p.len=m;if(p.crown&&p.crown.depth>MAX_CROWN)p.crown.depth=MAX_CROWN;return p};
 const TUBES=4, OVERLAP=35, HIDDEN=51.3, MIN_BLADE=150, PRINT_MARGIN=3;
 let printerH=250;try{printerH=+(localStorage.getItem('hw-printerH')||250)||250}catch(e){}
 function bladeFor(b){
@@ -122,16 +129,16 @@ const PRESETS=[
  P({name:'Bloom Collar 20',series:'Bloom',type:'Collar',len:20,color:'#c9822f',bulge:{on:true,at:0.65,amt:2.5,w:3.5}}),
  P({name:'Coil Neck 24',series:'Coil',type:'Neck',len:24,color:'#9aa0a8',od:40,ribs:{on:true,pitch:2.5,depth:1.8,from:3,to:3}}),
  P({name:'Gale Spacer 12',series:'Gale',type:'Spacer',len:12,color:'#2b2d31',grooves:{on:true,n:1,depth:1.6,w:3}}),
- P({name:'Crown Emitter 36',series:'Crown',type:'Emitter',len:36,color:'#b0b6be',flareTop:{on:true,amt:3,len:10},crown:{on:true,n:6,depth:6,w:22},grooves:{on:true,n:2,depth:1,w:2}}),
  P({name:'Crown Emitter 54',series:'Crown',type:'Emitter',len:54,color:'#b0b6be',flareTop:{on:true,amt:3.5,len:14},crown:{on:true,n:6,depth:7,w:22},grooves:{on:true,n:3,depth:1,w:2},flutes:{on:true,n:8,depth:1,w:10,from:21,to:22}}),
- P({name:'Still Emitter 30',series:'Still',type:'Emitter',len:30,color:'#b0b6be',flareTop:{on:true,amt:1.5,len:4},grooves:{on:true,n:1,depth:0.9,w:1.8}})
+ P({name:'Still Emitter 54',series:'Still',type:'Emitter',len:54,color:'#b0b6be',flareTop:{on:true,amt:1.5,len:5},grooves:{on:true,n:2,depth:0.9,w:1.8}})
 ];
 const clone=o=>JSON.parse(JSON.stringify(o));
 const byName=n=>PRESETS.find(p=>p.name===n);
 let build, sel=0, showBlade=false, focus=false, bladeLen=760;
-const DEF=()=>['Still Pommel','Still Grip 160','Still Emitter 30'].map(n=>clone(byName(n)));
+const DEF=()=>['Still Pommel','Still Grip 160','Still Emitter 54'].map(n=>clone(byName(n)));
 try{build=JSON.parse(localStorage.getItem('hw-build')||'null')}catch(e){build=null}
 if(!Array.isArray(build)||!build.length)build=DEF();
+build.forEach(clampPart);
 const save=()=>{try{localStorage.setItem('hw-build',JSON.stringify(build))}catch(e){}};
 
 /* ---------- radius model (mm) ---------- */
@@ -232,7 +239,14 @@ cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(80,Math.min(400
 /* ---------- UI ---------- */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-$('addSel').innerHTML=PRESETS.map((p,i)=>`<option value="${i}">${esc(p.name)} · ${p.len} mm</option>`).join('');
+const CAT_LABEL={Pommel:'Pommels',Grip:'Grips (handle)',Activator:'Activators (switch section)',Collar:'Collars',Neck:'Necks',Spacer:'Spacers',Emitter:'Emitters'};
+const catsPresent=TYPES.filter(t=>PRESETS.some(p=>p.type===t));
+$('addType').innerHTML=catsPresent.map(t=>`<option value="${t}">${CAT_LABEL[t]} (${PRESETS.filter(p=>p.type===t).length})</option>`).join('');
+function fillParts(){const t=$('addType').value;
+  $('addSel').innerHTML=PRESETS.map((p,i)=>[p,i]).filter(([p])=>p.type===t).map(([p,i])=>`<option value="${i}">${esc(p.name)} · ${p.len} mm</option>`).join('');
+  $('addHint').textContent=t==='Pommel'?'Replaces your current pommel.':t==='Emitter'?'Replaces your current emitter.':'Goes just below the emitter.';
+  $('addBtn').textContent=(t==='Pommel'||t==='Emitter')?'Swap':'Add'}
+$('addType').addEventListener('change',fillParts);fillParts();
 function renderStack(){
   $('stack').innerHTML=build.map((p,i)=>`<li class="row${i===sel?' sel':''}" data-i="${i}" tabindex="0"><span class="sw" style="background:${esc(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="meta">${esc(p.type)} · ${p.len} mm</span><span class="ctl"><button data-a="up" aria-label="Move up">↑</button><button data-a="dn" aria-label="Move down">↓</button><button data-a="dup" aria-label="Duplicate">⧉</button><button data-a="rm" aria-label="Remove">✕</button></span></li>`).join('');
 }
@@ -244,7 +258,11 @@ $('stack').addEventListener('click',e=>{const li=e.target.closest('.row');if(!li
   else sel=i;
   update()});
 $('stack').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('row')){sel=+e.target.dataset.i;update()}});
-$('addBtn').addEventListener('click',()=>{const p=clone(PRESETS[+$('addSel').value]);const at=build.length&&build[build.length-1].type==='Emitter'&&p.type!=='Emitter'?build.length-1:build.length;build.splice(at,0,p);sel=at;update()});
+$('addBtn').addEventListener('click',()=>{const p=clone(PRESETS[+$('addSel').value]);let at;
+  if(p.type==='Pommel'){if(build[0]&&build[0].type==='Pommel')build[0]=p;else build.unshift(p);at=0}
+  else if(p.type==='Emitter'){const l=build.length-1;if(l>=0&&build[l].type==='Emitter'){build[l]=p;at=l}else{build.push(p);at=build.length-1}}
+  else{at=build.length&&build[build.length-1].type==='Emitter'?build.length-1:build.length;build.splice(at,0,p)}
+  sel=at;update()});
 $('newBlank').addEventListener('click',()=>{const at=build.length&&build[build.length-1].type==='Emitter'?build.length-1:build.length;build.splice(at,0,blank());sel=at;update()});
 $('resetBuild').addEventListener('click',()=>{build=DEF();sel=0;update()});
 $('bladeBtn').addEventListener('click',e=>{showBlade=!showBlade;e.currentTarget.setAttribute('aria-pressed',showBlade);e.currentTarget.textContent=showBlade?'Hide blade':'Show blade';rebuild()});
@@ -261,7 +279,7 @@ const FEATS=[
  ['flutes','Lengthwise flutes',[S('n','Count',1,24,1,''),S('depth','Depth',0.4,2.5,0.1),S('w','Width',4,40,1,'°'),S('from','Start from bottom',0,40,1),S('to','Stop from top',0,40,1)]],
  ['knurl','Diamond knurl',[S('depth','Depth',0.3,1.5,0.1),S('from','Plain at bottom',0,30,1),S('to','Plain at top',0,30,1)]],
  ['panels','Raised panels',[S('n','Count',1,6,1,''),S('raise','Raise',0.5,4,0.25),S('ang','Panel width',6,55,1,'°'),S('from','Start from bottom',2,40,1),S('to','Stop from top',2,40,1)]],
- ['crown','Notched top (emitter)',[S('n','Notches',3,12,1,''),S('depth','Depth',2,14,0.5),S('w','Width',6,40,1,'°')],'Emitter']
+ ['crown','Notched top (emitter)',[S('n','Notches',3,12,1,''),S('depth','Depth',2,MAX_CROWN,0.5),S('w','Width',6,40,1,'°')],'Emitter']
 ];
 function renderEditor(){
   const p=build[sel];if(!p){$('editor').innerHTML='';return}
@@ -270,7 +288,7 @@ function renderEditor(){
    <div class="sl"><label for="f-name">Name</label><input type="text" id="f-name" value="${esc(p.name)}" style="grid-column:1/-1"></div>
    <div class="two"><div class="sl"><label for="f-type">Type</label><select id="f-type" style="grid-column:1/-1">${TYPES.map(t=>`<option${t===p.type?' selected':''}>${t}</option>`).join('')}</select></div>
    <div class="sl"><label for="f-color">Print colour</label><input type="color" id="f-color" value="${esc(p.color)}"></div></div>
-   ${sl('len','Length',8,200,1,'mm',p.len)}${sl('od','Body diameter',36,52,0.5,'mm',p.od)}
+   ${sl('len','Length',MIN_LEN[p.type]||8,200,1,'mm',p.len)}${MIN_LEN[p.type]?`<p class="note" style="margin-top:-4px">${p.type==='Emitter'?'54 mm minimum: shorter emitters can\'t hold the blade steady.':'30 mm minimum: room for the 22 mm blade seat.'}</p>`:''}${sl('od','Body diameter',36,52,0.5,'mm',p.od)}
    ${w.map(x=>`<p class="warn">${esc(x)}</p>`).join('')}
    ${FEATS.filter(f=>!f[3]||f[3]===p.type).map(([k,lab,sls])=>`<fieldset><legend><input type="checkbox" id="on-${k}" data-k="${k}"${p[k].on?' checked':''}><label for="on-${k}">${lab}</label></legend>${p[k].on?sls.map(s=>sl(k+'.'+s.path,s.label,s.min,s.max,s.step,s.unit,p[k][s.path])).join('')+(k==='panels'?`<label class="note"><input type="checkbox" id="pslot"${p.panels.slot?' checked':''}> Recessed slot in each panel</label>`:''):''}</fieldset>`).join('')}
    <p class="note">Joints, the 26.5 mm blade bore, pommel seat and emitter mouth are added automatically when Claude builds the file.</p>`;
@@ -286,7 +304,7 @@ function bindEditor(){
   ed.querySelectorAll('legend input[type=checkbox]').forEach(c=>c.addEventListener('change',()=>{p[c.dataset.k].on=c.checked;update()}));
   const ps=$('pslot');if(ps)ps.addEventListener('change',()=>{p.panels.slot=ps.checked;update()});
   $('f-name').addEventListener('input',e=>{p.name=e.target.value;renderStack();save();showRecipe()});
-  $('f-type').addEventListener('change',e=>{p.type=e.target.value;update()});
+  $('f-type').addEventListener('change',e=>{p.type=e.target.value;clampPart(p);update()});
   $('f-color').addEventListener('input',e=>{p.color=e.target.value;rebuild();renderStack();save();showRecipe()});
 }
 function renderBladeInfo(){
