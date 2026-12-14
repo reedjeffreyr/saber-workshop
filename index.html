@@ -67,6 +67,13 @@ textarea{width:100%;min-height:120px;font:12.5px/1.4 ui-monospace,Menlo,monospac
     <ul class="list" id="stack"></ul>
     <div class="add"><select id="addSel" aria-label="Part to add"></select><button id="addBtn" class="primary">Add</button></div>
     <div class="actions"><button id="newBlank">+ Blank part</button><button id="resetBuild">Reset build</button></div>
+    <div class="sl"><label for="printerH">Printer build height (the blade prints standing up)</label><select id="printerH" style="grid-column:1/-1">
+      <option value="250">250 mm · Anycubic Kobra 3, most full-size printers</option>
+      <option value="256">256 mm · Bambu Lab A1, P1S, X1</option>
+      <option value="220">220 mm · Prusa MK4</option>
+      <option value="180">180 mm · Bambu Lab A1 mini</option>
+    </select></div>
+    <div id="bladeInfo" class="note" aria-live="polite"></div>
     <h2 style="margin-top:14px">Recipe</h2>
     <div class="actions"><button id="copyPart" class="primary">Copy part recipe</button><button id="copyBuild">Copy whole build</button></div>
     <p class="note" id="copyMsg">Paste it to Claude in chat. Claude adds the joint, blade bore and checks, then sends the STL.</p>
@@ -88,6 +95,14 @@ textarea{width:100%;min-height:120px;font:12.5px/1.4 ui-monospace,Menlo,monospac
 <script>
 {
 const BORE=13.25, MINWALL_R=14.65, SOCK_R=17.75, SOCK_Z=12.5, SEAT=22;
+/* own blade v5.2: 4 nested tapered tubes, collapsed = cavity - 2, 35 mm locked overlap, outer tube shows from 51 mm up */
+const TUBES=4, OVERLAP=35, HIDDEN=51.3, MIN_BLADE=150, PRINT_MARGIN=3;
+let printerH=250;try{printerH=+(localStorage.getItem('hw-printerH')||250)||250}catch(e){}
+function bladeFor(b){
+  if(b.length<2||b[0].type!=='Pommel'||b[b.length-1].type!=='Emitter')return null;
+  const cav=SEAT+b.slice(1).reduce((s,p)=>s+p.len,0), L=cav-2, ext=(L-HIDDEN)+(TUBES-1)*(L-OVERLAP);
+  return {cav,L,ext,inch:ext/25.4,fits:L<=printerH-PRINT_MARGIN,over:Math.ceil(L-(printerH-PRINT_MARGIN)),short:L<MIN_BLADE};
+}
 const TYPES=['Pommel','Grip','Activator','Collar','Neck','Spacer','Emitter'];
 const blank=(type='Grip',len=60)=>({name:'New '+type,series:'Custom',type,len,od:44,color:'#9aa0a8',
   taper:{on:false,tip:8,len:24},flareTop:{on:false,amt:3,len:8},flareBot:{on:false,amt:3,len:6},
@@ -107,11 +122,12 @@ const PRESETS=[
  P({name:'Coil Neck 24',series:'Coil',type:'Neck',len:24,color:'#9aa0a8',od:40,ribs:{on:true,pitch:2.5,depth:1.8,from:3,to:3}}),
  P({name:'Gale Spacer 12',series:'Gale',type:'Spacer',len:12,color:'#2b2d31',grooves:{on:true,n:1,depth:1.6,w:3}}),
  P({name:'Crown Emitter 36',series:'Crown',type:'Emitter',len:36,color:'#b0b6be',flareTop:{on:true,amt:3,len:10},crown:{on:true,n:6,depth:6,w:22},grooves:{on:true,n:2,depth:1,w:2}}),
+ P({name:'Crown Emitter 54',series:'Crown',type:'Emitter',len:54,color:'#b0b6be',flareTop:{on:true,amt:3.5,len:14},crown:{on:true,n:6,depth:7,w:22},grooves:{on:true,n:3,depth:1,w:2},flutes:{on:true,n:8,depth:1,w:10,from:21,to:22}}),
  P({name:'Still Emitter 30',series:'Still',type:'Emitter',len:30,color:'#b0b6be',flareTop:{on:true,amt:1.5,len:4},grooves:{on:true,n:1,depth:0.9,w:1.8}})
 ];
 const clone=o=>JSON.parse(JSON.stringify(o));
 const byName=n=>PRESETS.find(p=>p.name===n);
-let build, sel=0, showBlade=false, focus=false;
+let build, sel=0, showBlade=false, focus=false, bladeLen=760;
 const DEF=()=>['Spire Pommel','Gale Grip 75','Vault Activator 50','Gale Spacer 12','Bloom Collar 20','Crown Emitter 36'].map(n=>clone(byName(n)));
 try{build=JSON.parse(localStorage.getItem('hw-build')||'null')}catch(e){build=null}
 if(!Array.isArray(build)||!build.length)build=DEF();
@@ -180,19 +196,23 @@ function rebuild(){
   build.forEach((p,i)=>{const k=JSON.stringify(p);let g=geoCache.get(k);if(!g){g=partGeo(p);geoCache.set(k,g);if(geoCache.size>60){const f=geoCache.keys().next().value;geoCache.get(f).dispose();geoCache.delete(f)}}
     const mat=new THREE.MeshStandardMaterial({color:p.color,metalness:0.25,roughness:0.55,emissive:i===sel?new THREE.Color(0x2443b5):new THREE.Color(0),emissiveIntensity:i===sel?0.18:0,side:THREE.DoubleSide});
     const m=new THREE.Mesh(g,mat);m.position.y=y;group.add(m);p._y=y;y+=p.len});
-  if(showBlade){const bl=new THREE.Mesh(new THREE.CylinderGeometry(6,12.5,760,48,1,true),new THREE.MeshStandardMaterial({color:0x8fd14f,transparent:true,opacity:0.55,roughness:0.4,side:THREE.DoubleSide}));bl.position.y=y-4+380;group.add(bl)}
+  const bd=bladeFor(build);bladeLen=bd?Math.max(100,bd.ext):760;
+  if(showBlade){const bl=new THREE.Mesh(new THREE.CylinderGeometry(7.7,12.2,bladeLen,48,1,true),new THREE.MeshStandardMaterial({color:0x8fd14f,transparent:true,opacity:0.55,roughness:0.4,side:THREE.DoubleSide}));bl.position.y=y+bladeLen/2;group.add(bl)}
   group.position.y=-y/2;
   const tot=build.reduce((s,p)=>s+p.len,0);
   document.getElementById('lenOut').textContent=tot.toFixed(0);
   const fo=document.getElementById('fitOut'), pom=build[0], em=build[build.length-1];
   if(build.length<2||pom.type!=='Pommel'||em.type!=='Emitter'){fo.className='pill fit bad';fo.textContent='Needs a pommel first and an emitter last'}
-  else{const cav=SEAT+build.slice(1,-1).reduce((s,p)=>s+p.len,0)+em.len-4.5;const ok=cav>=205;fo.className='pill fit '+(ok?'ok':'bad');fo.textContent=ok?`Blade fits · ${cav.toFixed(0)} mm cavity`:`Blade won't fit · ${cav.toFixed(0)} of 205 mm — add ${Math.ceil(205-cav)} mm`}
+  else{const b=bladeFor(build);
+    fo.className='pill fit '+(b.fits&&!b.short?'ok':'bad');
+    fo.textContent=!b.fits?`Blade too tall for a ${printerH} mm printer · remove ${b.over} mm`:b.short?`Short blade · ${b.inch.toFixed(0)} in`:`Blade ${b.inch.toFixed(0)} in · prints ${b.L.toFixed(0)} mm tall`}
+  renderBladeInfo();
   frame();
 }
 function frame(){
-  const tot=build.reduce((s,p)=>s+p.len,0)+(showBlade?760:0);
+  const tot=build.reduce((s,p)=>s+p.len,0)+(showBlade?bladeLen:0);
   if(focus&&build[sel]){const p=build[sel];target.set(0,group.position.y+p._y+p.len/2,0);dist=Math.max(160,p.len*4)}
-  else{target.set(0,showBlade?group.position.y+(tot-760)/2+380*0.0+ (tot-760)/2*0:0,0);target.y=showBlade?group.position.y+tot/2:0;dist=Math.max(320,tot*2.35)}
+  else{target.set(0,showBlade?group.position.y+tot/2:0,0);dist=Math.max(320,tot*2.35)}
   draw();
 }
 function draw(){
@@ -268,11 +288,20 @@ function bindEditor(){
   $('f-type').addEventListener('change',e=>{p.type=e.target.value;update()});
   $('f-color').addEventListener('input',e=>{p.color=e.target.value;rebuild();renderStack();save();showRecipe()});
 }
+function renderBladeInfo(){
+  const el=$('bladeInfo'),b=bladeFor(build);
+  if(!b){el.innerHTML='Add a pommel first and an emitter last to size the blade.';return}
+  const st=!b.fits?`<span class="warn">Too tall: the blade would print ${b.L.toFixed(0)} mm, your printer fits ${printerH-PRINT_MARGIN} mm. Remove ${b.over} mm of parts.</span>`
+    :b.short?`<span class="warn">Short blade (under ${MIN_BLADE} mm collapsed) — fine for a kid-size saber.</span>`:`<span class="fit ok">Fits your printer.</span>`;
+  el.innerHTML=`<b>Blade</b> · inside of hilt ${b.cav.toFixed(0)} mm · collapsed ${b.L.toFixed(0)} mm · extended about ${b.inch.toFixed(1)} in (${b.ext.toFixed(0)} mm)<br>${st}`;
+}
+$('printerH').value=String(printerH);if(!$('printerH').value){$('printerH').value='250';printerH=250}
+$('printerH').addEventListener('change',e=>{printerH=+e.target.value;try{localStorage.setItem('hw-printerH',printerH)}catch(x){}rebuild()});
 const strip=p=>{const o={name:p.name,series:p.series,type:p.type,len:p.len,od:p.od,color:p.color};for(const [k] of FEATS)if(p[k].on){const c=Object.assign({},p[k]);delete c.on;o[k]=c}return o};
 function showRecipe(){$('recipe').value=JSON.stringify({hiltwright_recipe:1,part:strip(build[sel])},null,1)}
 async function copy(txt,msg){$('recipe').value=txt;try{await navigator.clipboard.writeText(txt);$('copyMsg').textContent=msg+' Paste it to Claude in chat.'}catch(e){$('recipe').select();$('copyMsg').textContent='Copy blocked here — the text is selected below; press Ctrl/Cmd+C.'}}
 $('copyPart').addEventListener('click',()=>copy(JSON.stringify({hiltwright_recipe:1,part:strip(build[sel])},null,1),'Part recipe copied.'));
-$('copyBuild').addEventListener('click',()=>copy(JSON.stringify({hiltwright_recipe:1,build:build.map(strip)},null,1),'Build recipe copied.'));
+$('copyBuild').addEventListener('click',()=>{const b=bladeFor(build);copy(JSON.stringify({hiltwright_recipe:1,build:build.map(strip),blade:b?{hilt_inside_mm:+b.cav.toFixed(1),collapsed_mm:+b.L.toFixed(1),extended_mm:Math.round(b.ext),printer_height_mm:printerH}:null},null,1),'Build recipe copied.')});
 function update(){renderStack();renderEditor();rebuild();save();showRecipe()}
 update();
 }
