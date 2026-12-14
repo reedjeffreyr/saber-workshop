@@ -129,6 +129,30 @@ const PRESETS=[
  P({name:'Bloom Collar 20',series:'Bloom',type:'Collar',len:20,color:'#c9822f',bulge:{on:true,at:0.65,amt:2.5,w:3.5}}),
  P({name:'Coil Neck 24',series:'Coil',type:'Neck',len:24,color:'#9aa0a8',od:40,ribs:{on:true,pitch:2.5,depth:1.8,from:3,to:3}}),
  P({name:'Gale Spacer 12',series:'Gale',type:'Spacer',len:12,color:'#2b2d31',grooves:{on:true,n:1,depth:1.6,w:3}}),
+ /* Ring series — gate-ring look: chevron notches, stacked bands (bronze) */
+ P({name:'Ring Pommel 42',series:'Ring',type:'Pommel',len:42,color:'#b08d4a',taper:{on:true,tip:20,len:8},grooves:{on:true,n:3,depth:1.2,w:2.2},bulge:{on:true,at:0.6,amt:1.5,w:4}}),
+ P({name:'Ring Grip 110',series:'Ring',type:'Grip',len:110,color:'#2b2d31',grooves:{on:true,n:9,depth:1.4,w:2.4},flutes:{on:true,n:9,depth:0.8,w:8,from:12,to:12}}),
+ P({name:'Ring Collar 22',series:'Ring',type:'Collar',len:22,color:'#b08d4a',bulge:{on:true,at:0.5,amt:3,w:8},grooves:{on:true,n:2,depth:1,w:1.6}}),
+ P({name:'Ring Emitter 56',series:'Ring',type:'Emitter',len:56,color:'#b08d4a',flareTop:{on:true,amt:3,len:12},crown:{on:true,n:9,depth:5,w:14},grooves:{on:true,n:3,depth:1.2,w:2}}),
+ /* Arc series — clean starship look: smooth flares, long soft panels (white/silver) */
+ P({name:'Arc Pommel 44',series:'Arc',type:'Pommel',len:44,color:'#d9dde2',taper:{on:true,tip:24,len:18},grooves:{on:true,n:1,depth:0.8,w:1.6}}),
+ P({name:'Arc Grip 120',series:'Arc',type:'Grip',len:120,color:'#d9dde2',panels:{on:true,n:2,raise:1,ang:40,from:14,to:14,slot:false},grooves:{on:true,n:2,depth:0.8,w:1.6}}),
+ P({name:'Arc Neck 20',series:'Arc',type:'Neck',len:20,color:'#3a3d42',od:40,flareTop:{on:true,amt:2,len:8}}),
+ P({name:'Arc Emitter 58',series:'Arc',type:'Emitter',len:58,color:'#d9dde2',flareTop:{on:true,amt:3,len:20},grooves:{on:true,n:1,depth:1,w:2},flutes:{on:true,n:3,depth:0.8,w:18,from:16,to:24}}),
+ /* Forge series — machined greeblie look: ribbed grips, slotted panels (gunmetal) */
+ P({name:'Forge Grip 100',series:'Forge',type:'Grip',len:100,color:'#5a5f66',ribs:{on:true,pitch:3.5,depth:1.6,from:22,to:8},panels:{on:true,n:1,raise:2,ang:30,from:4,to:82,slot:true}}),
+ P({name:'Forge Activator 60',series:'Forge',type:'Activator',len:60,color:'#7f858d',panels:{on:true,n:2,raise:2.5,ang:22,from:10,to:10,slot:true},grooves:{on:true,n:2,depth:1.2,w:2}}),
+ P({name:'Forge Emitter 60',series:'Forge',type:'Emitter',len:60,color:'#7f858d',flareTop:{on:true,amt:2,len:6},flutes:{on:true,n:6,depth:1.4,w:12,from:20,to:10},grooves:{on:true,n:2,depth:1,w:2}}),
+ /* Rust series — retro-wasteland look: chunky, heavy knurl, vent slots (worn bronze) */
+ P({name:'Rust Pommel 50',series:'Rust',type:'Pommel',len:50,color:'#7a5a3c',bulge:{on:true,at:0.45,amt:3,w:10},grooves:{on:true,n:2,depth:1.6,w:3}}),
+ P({name:'Rust Grip 90',series:'Rust',type:'Grip',len:90,color:'#3a3d42',knurl:{on:true,depth:1.3,from:10,to:10},grooves:{on:true,n:2,depth:1.5,w:3}}),
+ P({name:'Rust Neck 30',series:'Rust',type:'Neck',len:30,color:'#7a5a3c',od:42,ribs:{on:true,pitch:4,depth:2.2,from:3,to:3}}),
+ P({name:'Rust Emitter 60',series:'Rust',type:'Emitter',len:60,color:'#7a5a3c',flareTop:{on:true,amt:4,len:10},crown:{on:true,n:4,depth:6,w:30},flutes:{on:true,n:4,depth:1.6,w:14,from:20,to:16}}),
+ /* Rune series — northern-steel look: wrapped-leather grip, carved bands (leather + iron) */
+ P({name:'Rune Pommel 46',series:'Rune',type:'Pommel',len:46,color:'#4a4d52',taper:{on:true,tip:12,len:22},flutes:{on:true,n:6,depth:1.2,w:16,from:4,to:20},grooves:{on:true,n:1,depth:1.2,w:2.5}}),
+ P({name:'Rune Grip 110',series:'Rune',type:'Grip',len:110,color:'#6b4a2f',ribs:{on:true,pitch:4.5,depth:1.4,from:10,to:10},bulge:{on:true,at:0.5,amt:1.5,w:5}}),
+ P({name:'Rune Collar 18',series:'Rune',type:'Collar',len:18,color:'#4a4d52',bulge:{on:true,at:0.5,amt:2.5,w:6},knurl:{on:true,depth:0.6,from:3,to:3}}),
+ P({name:'Rune Emitter 56',series:'Rune',type:'Emitter',len:56,color:'#4a4d52',flareTop:{on:true,amt:2.5,len:14},crown:{on:true,n:5,depth:7,w:26},grooves:{on:true,n:2,depth:1.2,w:2.5}}),
  P({name:'Crown Emitter 54',series:'Crown',type:'Emitter',len:54,color:'#b0b6be',flareTop:{on:true,amt:3.5,len:14},crown:{on:true,n:6,depth:7,w:22},grooves:{on:true,n:3,depth:1,w:2},flutes:{on:true,n:8,depth:1,w:10,from:21,to:22}}),
  P({name:'Still Emitter 54',series:'Still',type:'Emitter',len:54,color:'#b0b6be',flareTop:{on:true,amt:1.5,len:5},grooves:{on:true,n:2,depth:0.9,w:1.8}})
 ];
