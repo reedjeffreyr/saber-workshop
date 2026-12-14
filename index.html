@@ -62,7 +62,13 @@ textarea{width:100%;min-height:120px;font:12.5px/1.4 ui-monospace,Menlo,monospac
 <header><h1>Saber Workshop</h1><span class="sub">Design parts, stack a saber, then copy the recipe to Claude for print-ready files.</span></header>
 <main class="app">
   <section class="card" aria-label="Build stack">
-    <h2>Your saber</h2>
+    <div class="sl"><label for="printerH"><b>1. Your printer</b> — the blade prints standing up, so its height sets the longest saber</label><select id="printerH" style="grid-column:1/-1">
+      <option value="250">250 mm · Anycubic Kobra 3, most full-size printers</option>
+      <option value="256">256 mm · Bambu Lab A1, P1S, X1</option>
+      <option value="220">220 mm · Prusa MK4</option>
+      <option value="180">180 mm · Bambu Lab A1 mini</option>
+    </select></div>
+    <h2 style="margin-top:6px">2. Your saber</h2>
     <p class="note" style="margin-top:-4px">Pommel first, emitter last.</p>
     <ul class="list" id="stack"></ul>
     <div class="sl" style="margin-bottom:0"><label for="addType">Add a part</label></div>
@@ -70,12 +76,6 @@ textarea{width:100%;min-height:120px;font:12.5px/1.4 ui-monospace,Menlo,monospac
     <div class="add"><select id="addSel" aria-label="Part to add"></select><button id="addBtn" class="primary">Add</button></div>
     <p class="note" id="addHint" style="margin-top:-6px"></p>
     <div class="actions"><button id="newBlank">+ Blank part</button><button id="resetBuild">Reset build</button></div>
-    <div class="sl"><label for="printerH">Printer build height (the blade prints standing up)</label><select id="printerH" style="grid-column:1/-1">
-      <option value="250">250 mm · Anycubic Kobra 3, most full-size printers</option>
-      <option value="256">256 mm · Bambu Lab A1, P1S, X1</option>
-      <option value="220">220 mm · Prusa MK4</option>
-      <option value="180">180 mm · Bambu Lab A1 mini</option>
-    </select></div>
     <div id="bladeInfo" class="note" aria-live="polite"></div>
     <h2 style="margin-top:14px">Recipe</h2>
     <div class="actions"><button id="copyPart" class="primary">Copy part recipe</button><button id="copyBuild">Copy whole build</button></div>
@@ -101,8 +101,10 @@ const BORE=13.25, MINWALL_R=14.65, SOCK_R=17.75, SOCK_Z=12.5, SEAT=22;
 /* own blade v5.2: 4 nested tapered tubes, collapsed = cavity - 2, 35 mm locked overlap, outer tube shows from 51 mm up */
 /* blade-stability limits: emitter needs a 40 mm tapered throat (+14 mm for the socket) -> 54 mm minimum;
    pommel needs the 22 mm blade seat plus a floor; crown notches limited so the throat keeps its grip */
-const MIN_LEN={Emitter:54,Pommel:30}, MAX_CROWN=8;
-const clampPart=p=>{const m=MIN_LEN[p.type]||8;if(p.len<m)p.len=m;if(p.crown&&p.crown.depth>MAX_CROWN)p.crown.depth=MAX_CROWN;return p};
+const MIN_LEN={Emitter:54,Pommel:30,Guard:18}, MAX_CROWN=8;
+const clampPart=p=>{const d=blank(p.type,p.len);for(const k in d)if(p[k]===undefined)p[k]=d[k];
+  if(p.type==='Guard')p.guard.on=true;
+  const m=MIN_LEN[p.type]||8;if(p.len<m)p.len=m;if(p.crown&&p.crown.depth>MAX_CROWN)p.crown.depth=MAX_CROWN;return p};
 const TUBES=4, OVERLAP=35, HIDDEN=51.3, MIN_BLADE=150, PRINT_MARGIN=3;
 let printerH=250;try{printerH=+(localStorage.getItem('hw-printerH')||250)||250}catch(e){}
 function bladeFor(b){
@@ -110,12 +112,14 @@ function bladeFor(b){
   const cav=SEAT+b.slice(1).reduce((s,p)=>s+p.len,0), L=cav-2, ext=(L-HIDDEN)+(TUBES-1)*(L-OVERLAP);
   return {cav,L,ext,inch:ext/25.4,fits:L<=printerH-PRINT_MARGIN,over:Math.ceil(L-(printerH-PRINT_MARGIN)),short:L<MIN_BLADE};
 }
-const TYPES=['Pommel','Grip','Activator','Collar','Neck','Spacer','Emitter'];
+const TYPES=['Pommel','Grip','Activator','Collar','Neck','Spacer','Guard','Emitter'];
 const blank=(type='Grip',len=60)=>({name:'New '+type,series:'Custom',type,len,od:44,color:'#9aa0a8',
   taper:{on:false,tip:8,len:24},flareTop:{on:false,amt:3,len:8},flareBot:{on:false,amt:3,len:6},
   bulge:{on:false,at:0.5,amt:2.5,w:4},grooves:{on:false,n:5,depth:1.6,w:3},ribs:{on:false,pitch:3,depth:1,from:6,to:6},
   flutes:{on:false,n:8,depth:1.2,w:10,from:6,to:6},knurl:{on:false,depth:0.9,from:8,to:8},
-  panels:{on:false,n:3,raise:1.5,ang:24,from:10,to:10,slot:true},crown:{on:false,n:6,depth:6,w:22}});
+  panels:{on:false,n:3,raise:1.5,ang:24,from:10,to:10,slot:true},crown:{on:false,n:6,depth:6,w:22},
+  guard:{on:false,style:'eclipse',reach:52,n:10,thick:8,accent:'#5ec8ff'},
+  controls:{on:false,kind:'button',n:2,at:0.5,ang:56,size:1}});
 const P=(o)=>{const b=blank(o.type,o.len);for(const k in o){b[k]=(typeof o[k]==='object'&&!Array.isArray(o[k]))?Object.assign(b[k],o[k]):o[k]}return b};
 const PRESETS=[
  P({name:'Spire Pommel',series:'Spire',type:'Pommel',len:48,color:'#2b2d31',taper:{on:true,tip:4,len:28},flutes:{on:true,n:8,depth:1.4,w:12,from:6,to:22},grooves:{on:true,n:1,depth:1,w:2}}),
@@ -125,6 +129,11 @@ const PRESETS=[
  P({name:'Still Grip 160',series:'Still',type:'Grip',len:160,color:'#9aa0a8',grooves:{on:true,n:2,depth:1,w:2}}),
  P({name:'Vault Grip 70',series:'Vault',type:'Grip',len:70,color:'#7f858d',panels:{on:true,n:3,raise:1.5,ang:24,from:10,to:10,slot:true}}),
  P({name:'Knurl Grip 70',series:'Still',type:'Grip',len:70,color:'#3a3d42',knurl:{on:true,depth:0.9,from:8,to:8}}),
+ P({name:'Button Activator 50',series:'Still',type:'Activator',len:50,color:'#9aa0a8',grooves:{on:true,n:2,depth:1,w:2},controls:{on:true,kind:'button',n:2,at:0.5,ang:56,size:1}}),
+ P({name:'Rocker Activator 50',series:'Forge',type:'Activator',len:50,color:'#7f858d',grooves:{on:true,n:2,depth:1.2,w:2},controls:{on:true,kind:'rocker',n:1,at:0.5,ang:56,size:1}}),
+ P({name:'Toggle Activator 60',series:'Rust',type:'Activator',len:60,color:'#7a5a3c',ribs:{on:true,pitch:4,depth:1.4,from:4,to:44},controls:{on:true,kind:'toggle',n:2,at:0.55,ang:56,size:1}}),
+ P({name:'Slide Activator 55',series:'Arc',type:'Activator',len:55,color:'#d9dde2',grooves:{on:true,n:2,depth:0.8,w:1.6},controls:{on:true,kind:'slide',n:2,at:0.5,ang:56,size:1}}),
+ P({name:'Command Activator 64',series:'Forge',type:'Activator',len:64,color:'#5a5f66',grooves:{on:true,n:2,depth:1.2,w:2},controls:{on:true,kind:'box',n:3,at:0.5,ang:56,size:1}}),
  P({name:'Vault Activator 50',series:'Vault',type:'Activator',len:50,color:'#9aa0a8',panels:{on:true,n:1,raise:3,ang:18,from:14,to:14,slot:false},flutes:{on:true,n:2,depth:1.4,w:8,from:6,to:6}}),
  P({name:'Bloom Collar 20',series:'Bloom',type:'Collar',len:20,color:'#c9822f',bulge:{on:true,at:0.65,amt:2.5,w:3.5}}),
  P({name:'Coil Neck 24',series:'Coil',type:'Neck',len:24,color:'#9aa0a8',od:40,ribs:{on:true,pitch:2.5,depth:1.8,from:3,to:3}}),
@@ -153,6 +162,13 @@ const PRESETS=[
  P({name:'Rune Grip 110',series:'Rune',type:'Grip',len:110,color:'#6b4a2f',ribs:{on:true,pitch:4.5,depth:1.4,from:10,to:10},bulge:{on:true,at:0.5,amt:1.5,w:5}}),
  P({name:'Rune Collar 18',series:'Rune',type:'Collar',len:18,color:'#4a4d52',bulge:{on:true,at:0.5,amt:2.5,w:6},knurl:{on:true,depth:0.6,from:3,to:3}}),
  P({name:'Rune Emitter 56',series:'Rune',type:'Emitter',len:56,color:'#4a4d52',flareTop:{on:true,amt:2.5,len:14},crown:{on:true,n:5,depth:7,w:26},grooves:{on:true,n:2,depth:1.2,w:2.5}}),
+ /* hand guards (own part, threads in between grip and emitter) */
+ P({name:'Eclipse Guard 32',series:'Arc',type:'Guard',len:32,od:46,color:'#1f2a44',guard:{on:true,style:'eclipse',reach:52,n:10,thick:6,accent:'#5ec8ff'}}),
+ P({name:'Ember Guard 26',series:'Rune',type:'Guard',len:26,od:50,color:'#4a4d52',bulge:{on:true,at:0.5,amt:2,w:6},guard:{on:true,style:'ember',reach:58,n:2,thick:12,accent:'#c0392b'}}),
+ P({name:'Aegis Guard 30',series:'Arc',type:'Guard',len:30,od:46,color:'#d9dde2',guard:{on:true,style:'aegis',reach:46,n:6,thick:8,accent:'#5ec8ff'}}),
+ P({name:'Moonfall Guard 24',series:'Rune',type:'Guard',len:24,od:52,color:'#b8c4c9',bulge:{on:true,at:0.5,amt:2,w:6},guard:{on:true,style:'moonfall',reach:58,n:2,thick:10,accent:'#b8c4c9'}}),
+ P({name:'Halo Guard 22',series:'Ring',type:'Guard',len:22,od:54,color:'#b08d4a',guard:{on:true,style:'halo',reach:52,n:4,thick:12,accent:'#e0b860'}}),
+ P({name:'Reactor Guard 26',series:'Forge',type:'Guard',len:26,od:52,color:'#5a5f66',guard:{on:true,style:'reactor',reach:48,n:8,thick:8,accent:'#ff7a1a'}}),
  P({name:'Crown Emitter 54',series:'Crown',type:'Emitter',len:54,color:'#b0b6be',flareTop:{on:true,amt:3.5,len:14},crown:{on:true,n:6,depth:7,w:22},grooves:{on:true,n:3,depth:1,w:2},flutes:{on:true,n:8,depth:1,w:10,from:21,to:22}}),
  P({name:'Still Emitter 54',series:'Still',type:'Emitter',len:54,color:'#b0b6be',flareTop:{on:true,amt:1.5,len:5},grooves:{on:true,n:2,depth:0.9,w:1.8}})
 ];
@@ -189,6 +205,7 @@ function checks(p){
   if(minR<MINWALL_R)w.push(`Too thin: narrowest point is ${(minR*2).toFixed(1)} mm across; needs at least ${(MINWALL_R*2).toFixed(1)} mm around the blade bore.`);
   if(p.type!=='Pommel'&&minSock<SOCK_R)w.push(`Socket end (bottom ${SOCK_Z} mm) is ${(minSock*2).toFixed(1)} mm; Claude will add a thin collar there (needs ${(SOCK_R*2).toFixed(1)}).`);
   if(p.type==='Pommel'&&p.len<SEAT+6)w.push('Pommel is short for the 22 mm blade seat.');
+  if(p.type==='Guard'&&(p.guard.style==='ember'||p.guard.style==='moonfall')&&p.guard.reach>60)w.push('Long arms are the first thing to break in a clash; keep the reach at 60 mm or less for sword play.')
   return w;
 }
 /* ---------- three.js ---------- */
@@ -221,13 +238,61 @@ function partGeo(p){
   else for(let i=0;i<NT;i++){const i2=(i+1)%NT;quad(i,i2,inner0+i2,inner0+i,false)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
+/* hand guards: own threaded part between grip and emitter. Shapes keep 45° undersides (cone/teardrop/steep arms) so they print upright. */
+const latheM=(pts,col,ps=0,pl=Math.PI*2,seg=96)=>({g:new THREE.LatheGeometry(pts.map(q=>new THREE.Vector2(q[0],q[1])),seg,ps,pl),c:col});
+function armM(pts,depth,col,bev){const sh=new THREE.Shape();sh.moveTo(...pts[0]);pts.slice(1).forEach(q=>q.length===4?sh.quadraticCurveTo(...q):sh.lineTo(...q));sh.closePath();
+  const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:true,bevelThickness:bev,bevelSize:bev,bevelSegments:3,curveSegments:24});g.translate(0,0,-depth/2);return {g,c:col}}
+function guardGeo(p){
+  const G=p.guard,L=p.len,h=p.od/2,Rr=Math.max(G.reach,h+10),out=[],main=null,acc=G.accent,n=Math.max(2,Math.round(G.n)),k=(Rr-h)/30;
+  const spin=(m,a)=>{m.g.rotateY(a);return m};
+  if(G.style==='eclipse'){const pl=2*Math.PI/n,Re=Math.min(Rr,h+L-4);/* 45° underside: reach limited by part length */
+    for(let i=0;i<n;i++)out.push(latheM([[h-1,0],[h+1,0],[Re,Re-h-1],[Re,L-2],[Re-4,L],[h-1,L]],main,i*pl+0.05,pl-0.1,10));
+    out.push(latheM([[h-0.5,L*0.3],[h+1.2,L*0.38],[h+1.2,L*0.62],[h-0.5,L*0.7]],acc))}
+  else if(G.style==='aegis'){const D=(Rr-h)*1.5;out.push(latheM([[h-1,L],[h+2,L],[Rr,L-D],[Rr,L-D-G.thick*0.5],[Rr-4,L-D-G.thick*0.5],[h-1,L-D*0.45]],main));
+    const pl=2*Math.PI/n;for(let i=0;i<n;i++)out.push(latheM([[Rr-0.4,L-D],[Rr+1.2,L-D-1],[Rr+1.2,L-D-G.thick*0.5+1],[Rr-0.4,L-D-G.thick*0.5]],acc,i*pl+0.12,pl-0.24,12))}
+  else if(G.style==='halo'){const t=new THREE.TorusGeometry(Rr-G.thick*0.5,G.thick*0.5,20,96);t.rotateX(Math.PI/2);t.translate(0,L/2,0);out.push({g:t,c:main});
+    for(let i=0;i<n;i++){const a=(i+0.5)/n*2*Math.PI,bx=new THREE.BoxGeometry(Rr-h,Math.min(L*0.6,G.thick*1.2),G.thick*0.9);bx.translate(h+(Rr-h)/2-1,L/2,0);bx.rotateY(-a);out.push({g:bx,c:main})}
+    for(let i=0;i<9;i++){const a=i/9*2*Math.PI,c=new THREE.ConeGeometry(G.thick*0.6,G.thick,4);c.rotateX(Math.PI);c.translate((Rr-G.thick*0.5)*Math.cos(a),L/2+G.thick*0.9,(Rr-G.thick*0.5)*Math.sin(a));out.push({g:c,c:acc})}}
+  else if(G.style==='reactor'){for(let i=0;i<n;i++)out.push(spin(armM([[h-2,0],[h+(Rr-h)*0.45,L*0.5],[Rr,L*0.92],[Rr-4,L],[h-2,L]],Math.max(2,G.thick*0.4),main,1.5),i/n*2*Math.PI));
+    out.push(latheM([[h-0.5,L*0.15],[h+1.2,L*0.2],[h+1.2,L*0.62],[h-0.5,L*0.7]],acc))}
+  else if(G.style==='ember'){const X=x=>h+(x-22)*k*30/62,Y=y=>y*k*30/62;
+    for(let i=0;i<n;i++)out.push(spin(armM([[X(18),0],[X(38),Y(20)],[X(64),Y(44)],[X(84),Y(74)],[X(74),Y(46)],[X(46),Y(18)],[X(30),Y(4)]].map(q=>[q[0],q[1]*1+ (q[1]===0?0:L*0.15)]),G.thick,main,2.5),i/n*2*Math.PI));
+    const gm=new THREE.OctahedronGeometry(Math.max(5,h*0.3));gm.translate(0,L/2,h+2);out.push({g:gm,c:acc})}
+  else if(G.style==='moonfall'){const X=x=>h+(x-22)*k*30/44,Y=y=>y*k*30/44;
+    for(let i=0;i<n;i++)out.push(spin(armM([[X(22),0],[X(44),Y(14),X(62),Y(36)],[X(66),Y(82)],[X(56),Y(40),X(36),Y(22)],[X(22),Math.max(Y(22),L)]],G.thick,main,2),i/n*2*Math.PI))}
+  return out;
+}
+/* controls: molded-in decorative switches; every underside is a 45° chamfer or teardrop so they print upright */
+function chamferBox(w,h,d){const sh=new THREE.Shape();sh.moveTo(0,-h/2-d);sh.lineTo(d,-h/2);sh.lineTo(d,h/2);sh.lineTo(0,h/2);sh.lineTo(0,-h/2-d);
+  const g=new THREE.ExtrudeGeometry(sh,{depth:w,bevelEnabled:false});g.translate(0,0,-w/2);return g}
+function teardrop(rad,d){const sh=new THREE.Shape();sh.absarc(0,0,rad,-Math.PI/4,Math.PI*5/4,false);sh.lineTo(0,-rad*Math.SQRT2);sh.closePath();
+  const g=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false,curveSegments:24});g.rotateY(Math.PI/2);return g}
+function controlsGeo(p){
+  const C=p.controls,s=C.size,L=p.len,z0=C.at*L,th=-C.ang*Math.PI/180,out=[];
+  const rs=Math.max(...[-0.12,0,0.12].map(a=>radius(p,C.ang*Math.PI/180+a,z0)))-0.4;
+  const add=(g,x,y)=>{g.translate(rs+x,z0+y,0);g.rotateY(th);out.push(g)};
+  const n=C.n,gap=14*s;
+  if(C.kind==='button'){for(let i=0;i<n;i++){const y=(i-(n-1)/2)*gap;add(teardrop(6*s,1.4),0,y);add(teardrop(3.6*s,3.2),0,y)}}
+  else if(C.kind==='rocker'){add(chamferBox(12*s,22*s,2.2),0,0);const g=chamferBox(8*s,15*s,1.6);g.rotateZ(-0.12);add(g,2.2,0)}
+  else if(C.kind==='toggle'){/* guarded stubby toggles: thick short lever (4.4 mm) between two side guards, so it can't snap off */
+    const tg=16*s;for(let i=0;i<n;i++){const y=(i-(n-1)/2)*tg;add(chamferBox(16*s,13*s,2.4),0,y);
+    for(const sd of [-1,1]){const gd=chamferBox(2.6*s,13*s,3.4);gd.translate(0,0,sd*5.6*s);add(gd,2.4,y)}
+    const lv=new THREE.CylinderGeometry(2.2*s,2.4*s,6*s,20);lv.rotateZ(-Math.PI/4);add(lv,2.4+1.8*s,y+1.8*s);
+    const kb=new THREE.SphereGeometry(2.7*s,20,14);add(kb,2.4+3.9*s,y+3.9*s)}}
+  else if(C.kind==='slide'){add(chamferBox(9*s,30*s,1.8),0,0);add(chamferBox(6*s,7*s,2),1.8,(n-2)*6*s)}
+  else{add(chamferBox(17*s,(16+12*n)*s,3),0,0);for(let i=0;i<n;i++)add(teardrop(2.6*s,2),3,(i-(n-1)/2)*12*s)}
+  return out;
+}
 const geoCache=new Map();
 function rebuild(){
-  while(group.children.length){const m=group.children.pop();m.material.dispose()}
+  while(group.children.length){const m=group.children.pop();m.material.dispose();if(m.userData.own)m.geometry.dispose()}
   let y=0;
   build.forEach((p,i)=>{const k=JSON.stringify(p);let g=geoCache.get(k);if(!g){g=partGeo(p);geoCache.set(k,g);if(geoCache.size>60){const f=geoCache.keys().next().value;geoCache.get(f).dispose();geoCache.delete(f)}}
     const mat=new THREE.MeshStandardMaterial({color:p.color,metalness:0.25,roughness:0.55,emissive:i===sel?new THREE.Color(0x2443b5):new THREE.Color(0),emissiveIntensity:i===sel?0.18:0,side:THREE.DoubleSide});
-    const m=new THREE.Mesh(g,mat);m.position.y=y;group.add(m);p._y=y;y+=p.len});
+    const m=new THREE.Mesh(g,mat);m.position.y=y;group.add(m);p._y=y;
+    const extras=[];if(p.type==='Guard'&&p.guard&&p.guard.on)extras.push(...guardGeo(p));if(p.type==='Activator'&&p.controls&&p.controls.on)extras.push(...controlsGeo(p).map(g=>({g,c:null})));
+    extras.forEach(e=>{const m2=e.c?new THREE.MeshStandardMaterial({color:e.c,metalness:0.15,roughness:0.3,emissive:new THREE.Color(e.c),emissiveIntensity:0.25,side:THREE.DoubleSide}):mat.clone();const em=new THREE.Mesh(e.g,m2);em.position.y=y;em.userData.own=true;group.add(em)});
+    y+=p.len});
   const bd=bladeFor(build);bladeLen=bd?Math.max(100,bd.ext):760;
   if(showBlade){const bl=new THREE.Mesh(new THREE.CylinderGeometry(7.7,12.2,bladeLen,48,1,true),new THREE.MeshStandardMaterial({color:0x8fd14f,transparent:true,opacity:0.55,roughness:0.4,side:THREE.DoubleSide}));bl.position.y=y+bladeLen/2;group.add(bl)}
   group.position.y=-y/2;
@@ -263,7 +328,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(80,Math.min(400
 /* ---------- UI ---------- */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CAT_LABEL={Pommel:'Pommels',Grip:'Grips (handle)',Activator:'Activators (switch section)',Collar:'Collars',Neck:'Necks',Spacer:'Spacers',Emitter:'Emitters'};
+const CAT_LABEL={Guard:'Hand guards',Pommel:'Pommels',Grip:'Grips (handle)',Activator:'Activators (switch section)',Collar:'Collars',Neck:'Necks',Spacer:'Spacers',Emitter:'Emitters'};
 const catsPresent=TYPES.filter(t=>PRESETS.some(p=>p.type===t));
 $('addType').innerHTML=catsPresent.map(t=>`<option value="${t}">${CAT_LABEL[t]} (${PRESETS.filter(p=>p.type===t).length})</option>`).join('');
 function fillParts(){const t=$('addType').value;
@@ -303,8 +368,12 @@ const FEATS=[
  ['flutes','Lengthwise flutes',[S('n','Count',1,24,1,''),S('depth','Depth',0.4,2.5,0.1),S('w','Width',4,40,1,'°'),S('from','Start from bottom',0,40,1),S('to','Stop from top',0,40,1)]],
  ['knurl','Diamond knurl',[S('depth','Depth',0.3,1.5,0.1),S('from','Plain at bottom',0,30,1),S('to','Plain at top',0,30,1)]],
  ['panels','Raised panels',[S('n','Count',1,6,1,''),S('raise','Raise',0.5,4,0.25),S('ang','Panel width',6,55,1,'°'),S('from','Start from bottom',2,40,1),S('to','Stop from top',2,40,1)]],
- ['crown','Notched top (emitter)',[S('n','Notches',3,12,1,''),S('depth','Depth',2,MAX_CROWN,0.5),S('w','Width',6,40,1,'°')],'Emitter']
+ ['crown','Notched top (emitter)',[S('n','Notches',3,12,1,''),S('depth','Depth',2,MAX_CROWN,0.5),S('w','Width',6,40,1,'°')],'Emitter'],
+ ['guard','Hand guard',[S('reach','Reach from centre',34,70,1),S('n','Count (segments, arms, fins, spokes)',2,12,1,''),S('thick','Thickness',4,14,0.5)],'Guard'],
+ ['controls','Controls (activator)',[S('n','How many',1,3,1,''),S('at','Position (0 bottom · 1 top)',0.15,0.85,0.01,''),S('ang','Turn around the part',0,359,1,'°'),S('size','Size',0.7,1.4,0.05,'')],'Activator']
 ];
+const GUARD_STYLES={eclipse:'Eclipse disc (segmented heat-sink)',ember:'Ember crossguard (swept arms + gem)',aegis:'Aegis shroud (bell over the hand)',moonfall:'Moonfall crescent (curved blades)',halo:'Halo ring (ring on spokes)',reactor:'Reactor fins (radial fins)'};
+const CTRL_KINDS={button:'Round buttons',rocker:'Rocker switch',toggle:'Toggle levers',slide:'Slide switch',box:'Control box'};
 function renderEditor(){
   const p=build[sel];if(!p){$('editor').innerHTML='';return}
   const w=checks(p);
@@ -314,7 +383,7 @@ function renderEditor(){
    <div class="sl"><label for="f-color">Print colour</label><input type="color" id="f-color" value="${esc(p.color)}"></div></div>
    ${sl('len','Length',MIN_LEN[p.type]||8,200,1,'mm',p.len)}${MIN_LEN[p.type]?`<p class="note" style="margin-top:-4px">${p.type==='Emitter'?'54 mm minimum: shorter emitters can\'t hold the blade steady.':'30 mm minimum: room for the 22 mm blade seat.'}</p>`:''}${sl('od','Body diameter',36,52,0.5,'mm',p.od)}
    ${w.map(x=>`<p class="warn">${esc(x)}</p>`).join('')}
-   ${FEATS.filter(f=>!f[3]||f[3]===p.type).map(([k,lab,sls])=>`<fieldset><legend><input type="checkbox" id="on-${k}" data-k="${k}"${p[k].on?' checked':''}><label for="on-${k}">${lab}</label></legend>${p[k].on?sls.map(s=>sl(k+'.'+s.path,s.label,s.min,s.max,s.step,s.unit,p[k][s.path])).join('')+(k==='panels'?`<label class="note"><input type="checkbox" id="pslot"${p.panels.slot?' checked':''}> Recessed slot in each panel</label>`:''):''}</fieldset>`).join('')}
+   ${FEATS.filter(f=>!f[3]||f[3]===p.type).map(([k,lab,sls])=>`<fieldset><legend><input type="checkbox" id="on-${k}" data-k="${k}"${p[k].on?' checked':''}><label for="on-${k}">${lab}</label></legend>${p[k].on?sls.map(s=>sl(k+'.'+s.path,s.label,s.min,s.max,s.step,s.unit,p[k][s.path])).join('')+(k==='panels'?`<label class="note"><input type="checkbox" id="pslot"${p.panels.slot?' checked':''}> Recessed slot in each panel</label>`:'')+(k==='guard'?`<div class="sl"><label for="gstyle">Style</label><select id="gstyle" style="grid-column:1/-1">${Object.entries(GUARD_STYLES).map(([v,t])=>`<option value="${v}"${p.guard.style===v?' selected':''}>${t}</option>`).join('')}</select></div><div class="sl"><label for="gacc">Accent colour (glow band, gem, studs)</label><input type="color" id="gacc" value="${esc(p.guard.accent)}"></div>`:'')+(k==='controls'?`<div class="sl"><label for="ckind">Style</label><select id="ckind" style="grid-column:1/-1">${Object.entries(CTRL_KINDS).map(([v,t])=>`<option value="${v}"${p.controls.kind===v?' selected':''}>${t}</option>`).join('')}</select></div>`:''):''}</fieldset>`).join('')}
    <p class="note">Joints, the 26.5 mm blade bore, pommel seat and emitter mouth are added automatically when Claude builds the file.</p>`;
   bindEditor();
 }
@@ -327,6 +396,9 @@ function bindEditor(){
     clearTimeout(tmr);tmr=setTimeout(()=>{rebuild();renderStack();save();showRecipe();const w=checks(p);ed.querySelectorAll('.warn').forEach(x=>x.remove());const anchor=ed.querySelector('fieldset');w.forEach(t=>{const el=document.createElement('p');el.className='warn';el.textContent=t;anchor.before(el)})},60)}));
   ed.querySelectorAll('legend input[type=checkbox]').forEach(c=>c.addEventListener('change',()=>{p[c.dataset.k].on=c.checked;update()}));
   const ps=$('pslot');if(ps)ps.addEventListener('change',()=>{p.panels.slot=ps.checked;update()});
+  const gs=$('gstyle');if(gs)gs.addEventListener('change',()=>{p.guard.style=gs.value;const dn={eclipse:10,ember:2,aegis:6,moonfall:2,halo:4,reactor:8};p.guard.n=dn[gs.value];update()});
+  const ga=$('gacc');if(ga)ga.addEventListener('input',()=>{p.guard.accent=ga.value;rebuild();save();showRecipe()});
+  const ck=$('ckind');if(ck)ck.addEventListener('change',()=>{p.controls.kind=ck.value;update()});
   $('f-name').addEventListener('input',e=>{p.name=e.target.value;renderStack();save();showRecipe()});
   $('f-type').addEventListener('change',e=>{p.type=e.target.value;clampPart(p);update()});
   $('f-color').addEventListener('input',e=>{p.color=e.target.value;rebuild();renderStack();save();showRecipe()});
@@ -340,7 +412,7 @@ function renderBladeInfo(){
 }
 $('printerH').value=String(printerH);if(!$('printerH').value){$('printerH').value='250';printerH=250}
 $('printerH').addEventListener('change',e=>{printerH=+e.target.value;try{localStorage.setItem('hw-printerH',printerH)}catch(x){}rebuild()});
-const strip=p=>{const o={name:p.name,series:p.series,type:p.type,len:p.len,od:p.od,color:p.color};for(const [k] of FEATS)if(p[k].on){const c=Object.assign({},p[k]);delete c.on;o[k]=c}return o};
+const strip=p=>{const o={name:p.name,series:p.series,type:p.type,len:p.len,od:p.od,color:p.color};for(const [k,,,only] of FEATS)if(p[k]&&p[k].on&&(!only||only===p.type)){const c=Object.assign({},p[k]);delete c.on;o[k]=c}return o};
 function showRecipe(){$('recipe').value=JSON.stringify({hiltwright_recipe:1,part:strip(build[sel])},null,1)}
 async function copy(txt,msg){$('recipe').value=txt;try{await navigator.clipboard.writeText(txt);$('copyMsg').textContent=msg+' Paste it to Claude in chat.'}catch(e){$('recipe').select();$('copyMsg').textContent='Copy blocked here — the text is selected below; press Ctrl/Cmd+C.'}}
 $('copyPart').addEventListener('click',()=>copy(JSON.stringify({hiltwright_recipe:1,part:strip(build[sel])},null,1),'Part recipe copied.'));
