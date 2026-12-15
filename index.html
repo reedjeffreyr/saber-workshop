@@ -69,13 +69,14 @@ textarea{width:100%;min-height:120px;font:12.5px/1.4 ui-monospace,Menlo,monospac
       <option value="180">180 mm · Bambu Lab A1 mini</option>
     </select></div>
     <h2 style="margin-top:6px">2. Your saber</h2>
-    <p class="note" style="margin-top:-4px">Pommel first, emitter last.</p>
+    <p class="note" style="margin-top:-4px">Emitter at the top, pommel at the bottom, same as the preview.</p>
     <ul class="list" id="stack"></ul>
     <div class="sl" style="margin-bottom:0"><label for="addType">Add a part</label></div>
     <div class="add"><select id="addType" aria-label="Part category"></select><span></span></div>
     <div class="add"><select id="addSel" aria-label="Part to add"></select><button id="addBtn" class="primary">Add</button></div>
     <p class="note" id="addHint" style="margin-top:-6px"></p>
-    <div class="actions"><button id="newBlank">+ Blank part</button><button id="resetBuild">Reset build</button></div>
+    <div class="actions"><button id="randBuild" class="primary">🎲 Random saber</button><button id="newBlank">+ Blank part</button><button id="resetBuild">Reset build</button></div>
+    <p class="note" id="randMsg" aria-live="polite" style="margin-top:-4px"></p>
     <div id="bladeInfo" class="note" aria-live="polite"></div>
     <h2 style="margin-top:14px">Recipe</h2>
     <div class="actions"><button id="copyPart" class="primary">Copy part recipe</button><button id="copyBuild">Copy whole build</button></div>
@@ -329,7 +330,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(80,Math.min(400
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CAT_LABEL={Guard:'Hand guards',Pommel:'Pommels',Grip:'Grips (handle)',Activator:'Activators (switch section)',Collar:'Collars',Neck:'Necks',Spacer:'Spacers',Emitter:'Emitters'};
-const catsPresent=TYPES.filter(t=>PRESETS.some(p=>p.type===t));
+const catsPresent=[...TYPES].reverse().filter(t=>PRESETS.some(p=>p.type===t));
 $('addType').innerHTML=catsPresent.map(t=>`<option value="${t}">${CAT_LABEL[t]} (${PRESETS.filter(p=>p.type===t).length})</option>`).join('');
 function fillParts(){const t=$('addType').value;
   $('addSel').innerHTML=PRESETS.map((p,i)=>[p,i]).filter(([p])=>p.type===t).map(([p,i])=>`<option value="${i}">${esc(p.name)} · ${p.len} mm</option>`).join('');
@@ -337,11 +338,12 @@ function fillParts(){const t=$('addType').value;
   $('addBtn').textContent=(t==='Pommel'||t==='Emitter')?'Swap':'Add'}
 $('addType').addEventListener('change',fillParts);fillParts();
 function renderStack(){
-  $('stack').innerHTML=build.map((p,i)=>`<li class="row${i===sel?' sel':''}" data-i="${i}" tabindex="0"><span class="sw" style="background:${esc(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="meta">${esc(p.type)} · ${p.len} mm</span><span class="ctl"><button data-a="up" aria-label="Move up">↑</button><button data-a="dn" aria-label="Move down">↓</button><button data-a="dup" aria-label="Duplicate">⧉</button><button data-a="rm" aria-label="Remove">✕</button></span></li>`).join('');
+  $('stack').innerHTML=build.map((p,i)=>[p,i]).reverse().map(([p,i])=>`<li class="row${i===sel?' sel':''}" data-i="${i}" tabindex="0"><span class="sw" style="background:${esc(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="meta">${esc(p.type)} · ${p.len} mm</span><span class="ctl"><button data-a="up" aria-label="Move up">↑</button><button data-a="dn" aria-label="Move down">↓</button><button data-a="dup" aria-label="Duplicate">⧉</button><button data-a="rm" aria-label="Remove">✕</button></span></li>`).join('');
 }
 $('stack').addEventListener('click',e=>{const li=e.target.closest('.row');if(!li)return;const i=+li.dataset.i,a=e.target.dataset.a;
-  if(a==='up'&&i>0){[build[i-1],build[i]]=[build[i],build[i-1]];sel=i-1}
-  else if(a==='dn'&&i<build.length-1){[build[i+1],build[i]]=[build[i],build[i+1]];sel=i+1}
+  /* list shows the emitter at the top, so "up" moves a part toward the emitter */
+  if(a==='up'&&i<build.length-1){[build[i+1],build[i]]=[build[i],build[i+1]];sel=i+1}
+  else if(a==='dn'&&i>0){[build[i-1],build[i]]=[build[i],build[i-1]];sel=i-1}
   else if(a==='dup'){build.splice(i+1,0,clone(build[i]));build[i+1].name+=' copy';sel=i+1}
   else if(a==='rm'){if(build.length>1){build.splice(i,1);sel=Math.min(sel,build.length-1)}}
   else sel=i;
@@ -353,7 +355,55 @@ $('addBtn').addEventListener('click',()=>{const p=clone(PRESETS[+$('addSel').val
   else{at=build.length&&build[build.length-1].type==='Emitter'?build.length-1:build.length;build.splice(at,0,p)}
   sel=at;update()});
 $('newBlank').addEventListener('click',()=>{const at=build.length&&build[build.length-1].type==='Emitter'?build.length-1:build.length;build.splice(at,0,blank());sel=at;update()});
-$('resetBuild').addEventListener('click',()=>{build=DEF();sel=0;update()});
+$('resetBuild').addEventListener('click',()=>{build=DEF();sel=0;$('randMsg').textContent='';update()});
+/* Random saber: roll the dice on everything — which parts, how many, their lengths, diameters, surface features,
+   guard and control styles, and a colour scheme. Only keeps rolls whose blade fits the chosen printer. */
+const PALETTES=[['#2b2d31','#9aa0a8','#c9822f'],['#d9dde2','#3a3d42','#5ec8ff'],['#b08d4a','#2b2d31','#e0b860'],['#6b4a2f','#4a4d52','#b8c4c9'],
+  ['#7a5a3c','#3a3d42','#ff7a1a'],['#1f2a44','#b0b6be','#7fd4ff'],['#5a5f66','#7f858d','#c0392b'],['#3a4a3f','#b8c4c9','#9fd36b'],['#efe9dc','#8a6b3a','#2b2d31']];
+const DECOR=['grooves','ribs','flutes','knurl','panels','bulge','flareTop','flareBot'];
+function rollFeature(p,k){const f=FEATS.find(x=>x[0]===k);if(!f)return;p[k].on=true;
+  for(const sv of f[2]){let v=sv.min+Math.random()*(sv.max-sv.min);v=Math.round(v/sv.step)*sv.step;p[k][sv.path]=+v.toFixed(3)}
+  if(k==='panels')p.panels.slot=Math.random()<0.5}
+function rollPart(base,pal){
+  const r=Math.random,p=clone(base);
+  for(const k of DECOR)p[k].on=false;
+  const pool=DECOR.filter(k=>!(k==='knurl'&&p.type==='Spacer'));
+  const nf=1+Math.floor(r()*3);for(let i=0;i<nf;i++)rollFeature(p,pool.splice(Math.floor(r()*pool.length),1)[0]);
+  if(p.flareTop.on&&p.flareBot.on&&r()<0.5)p.flareBot.on=false;
+  if(p.ribs.on&&p.knurl.on)p.knurl.on=false;
+  p.od=+(40+r()*10).toFixed(1);
+  if(p.type==='Pommel'){p.taper.on=r()<0.6;if(p.taper.on)rollFeature(p,'taper');p.len=Math.round(30+r()*30)}
+  if(p.type==='Emitter'){p.crown.on=r()<0.55;if(p.crown.on)rollFeature(p,'crown');p.len=Math.round(54+r()*14);if(!p.flareTop.on&&r()<0.6)rollFeature(p,'flareTop')}
+  if(p.type==='Activator'){p.controls.on=r()<0.8;if(p.controls.on){rollFeature(p,'controls');p.controls.kind=pick0(Object.keys(CTRL_KINDS));p.controls.ang=56}p.len=Math.round(40+r()*30)}
+  if(p.type==='Guard'){const st=pick0(Object.keys(GUARD_STYLES));p.guard.style=st;rollFeature(p,'guard');
+    p.guard.n={ember:2,moonfall:2}[st]||p.guard.n;if(st==='ember'||st==='moonfall')p.guard.reach=Math.min(p.guard.reach,58);if(st==='aegis')p.guard.reach=Math.min(p.guard.reach,50);
+    if(st==='eclipse')p.len=Math.max(p.len,Math.round(p.guard.reach-p.od/2+6));p.guard.accent=pal[2]}
+  if(['Collar','Neck','Spacer'].includes(p.type))p.len=Math.round(10+r()*24);
+  if(p.type==='Grip')p.len=Math.round(50+r()*110);
+  p.color=p.type==='Grip'||p.type==='Activator'?pal[0]:(r()<0.5?pal[1]:pal[0]);
+  if(p.type==='Pommel'||p.type==='Emitter')p.color=pal[1];
+  p.name=(p.type==='Guard'?GUARD_STYLES[p.guard.style].split(' ')[0]:'Rolled')+' '+p.type+' '+p.len;p.series='Rolled';
+  return clampPart(p);
+}
+const pick0=a=>a[Math.floor(Math.random()*a.length)];
+function randomBuild(){
+  const of=t=>PRESETS.filter(p=>p.type===t),chance=x=>Math.random()<x,maxL=printerH-PRINT_MARGIN;
+  for(let t=0;t<500;t++){
+    const pal=pick0(PALETTES),target=MIN_BLADE+Math.random()*(maxL-MIN_BLADE);   /* any length: kid-size to full */
+    const mids=[];const nm=Math.floor(Math.random()*4);
+    for(let i=0;i<nm;i++)mids.push(pick0(['Activator','Activator','Collar','Neck','Spacer','Grip']));
+    const types=['Pommel',...(chance(0.85)?['Grip']:[]),...mids.sort(()=>Math.random()-0.5),...(chance(0.4)?['Guard']:[]),'Emitter'];
+    const parts=types.map(ty=>rollPart(pick0(of(ty)),pal));
+    const g=parts.find(p=>p.type==='Grip');let b=bladeFor(parts);
+    if(g){g.len=Math.max(40,Math.min(200,Math.round(g.len+(target-b.L))));g.name='Rolled Grip '+g.len;b=bladeFor(parts)}
+    if(b.fits&&b.L>=MIN_BLADE-10)return parts;
+  }
+  return null;
+}
+$('randBuild').addEventListener('click',()=>{const r=randomBuild();
+  if(!r){$('randMsg').textContent='Nothing fits this printer height; try a taller printer setting.';return}
+  build=r;sel=build.length-1;const b=bladeFor(build);
+  $('randMsg').textContent=`Rolled ${build.length} parts · hilt ${build.reduce((s,p)=>s+p.len,0)} mm · ${b.inch.toFixed(0)} in blade. Roll again, or tweak anything.`;update()});
 $('bladeBtn').addEventListener('click',e=>{showBlade=!showBlade;e.currentTarget.setAttribute('aria-pressed',showBlade);e.currentTarget.textContent=showBlade?'Hide blade':'Show blade';rebuild()});
 $('focusBtn').addEventListener('click',e=>{focus=!focus;e.currentTarget.setAttribute('aria-pressed',focus);e.currentTarget.textContent=focus?'Whole saber':'Focus part';frame()});
 
