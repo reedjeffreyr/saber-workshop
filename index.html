@@ -68,6 +68,7 @@ textarea{width:100%;min-height:120px;font:12.5px/1.4 ui-monospace,Menlo,monospac
       <option value="220">220 mm · Prusa MK4</option>
       <option value="180">180 mm · Bambu Lab A1 mini</option>
     </select></div>
+    <label class="note" style="display:flex;gap:8px;align-items:flex-start;margin:2px 0 10px"><input type="checkbox" id="kidMode" style="margin-top:3px"> <span><b>Kid-friendly</b> — rounded edges, blunt pommel, no notches, arms or levers. Your parts are kept; switch it off to get them back.</span></label>
     <h2 style="margin-top:6px">2. Your saber</h2>
     <p class="note" style="margin-top:-4px">Emitter at the top, pommel at the bottom, same as the preview.</p>
     <ul class="list" id="stack"></ul>
@@ -195,6 +196,15 @@ const PRESETS0=[
 ];
 const PRESETS=PRESETS0.filter(p=>SHOW_CRYSTALS||!(p.type==='Crystal'||(p.gem&&p.gem.on)));
 const clone=o=>JSON.parse(JSON.stringify(o));
+let KID=false;try{KID=localStorage.getItem('hw-kid')==='1'}catch(e){}
+/* kid-friendly view of a part: same lengths (blade unchanged), nothing sharp or pokey */
+function kidify(p){const q=clone(p);q._kid=true;
+  if(q.crown)q.crown.on=false;
+  if(q.type==='Guard'&&q.guard){if(!['aegis','halo'].includes(q.guard.style))q.guard.style='aegis';q.guard.reach=Math.min(q.guard.reach,46);if(q.guard.style==='halo')q.guard.n=Math.min(q.guard.n,4)}
+  if(q.type==='Activator'&&q.controls&&q.controls.kind==='toggle')q.controls.kind='button';
+  if(q.type==='Pommel'){if(q.taper&&q.taper.on)q.taper.tip=Math.max(q.taper.tip,24);if(q.gem)q.gem.cut='round'}
+  if(q.knurl&&q.knurl.on)q.knurl.depth=Math.min(q.knurl.depth,0.6);
+  return q}
 const byName=n=>PRESETS.find(p=>p.name===n);
 let build, sel=0, showBlade=false, focus=false, bladeLen=760;
 const DEF=()=>['Still Pommel','Still Grip 160','Still Emitter 54'].map(n=>clone(byName(n)));
@@ -251,6 +261,7 @@ function radius(p,th,z){
   const f=p.flutes;if(f.on&&z>f.from&&z<L-f.to&&f.n>0){const per=2*Math.PI/f.n,hw=f.w*Math.PI/360;let d=((th%per)+per)%per;d=Math.min(d,per-d);if(d<hw)r-=f.depth*(1-(d/hw)**2)}
   const k=p.knurl;if(k.on&&z>k.from&&z<L-k.to){const n=36,u1=((th*n/(2*Math.PI))+(z/12)*6)%1,u2=(((th*n/(2*Math.PI))-(z/12)*6)%1+1)%1,tri=u=>1-2*Math.abs(u-0.5);r-=k.depth*(1-Math.min(tri(u1),tri(u2)))}
   const pn=p.panels;if(pn.on&&pn.n>0&&z>pn.from&&z<L-pn.to){const per=2*Math.PI/pn.n,hw=pn.ang*Math.PI/180;let d=((th%per)+per)%per;d=Math.min(d,per-d);if(d<hw){const e=Math.min(1,Math.min(z-pn.from,L-pn.to-z)/pn.raise);r+=pn.raise*e;if(pn.slot&&d<hw*0.3&&z>pn.from+5&&z<L-pn.to-5)r-=pn.raise+0.1}}
+  if(p._kid){const RT=1.6,dt=L-z;if(dt<RT)r-=RT-Math.sqrt(RT*RT-(RT-dt)*(RT-dt));if(z<1.2)r-=1.2-z;}  /* rounded top edge, 45° bottom chamfer */
   const E=p.etch;if(E&&E.on&&z>=E.from&&z<=L-E.to){
     let inCov=true;if(E.cover!=='full'){const fa=56*Math.PI/180,d=Math.abs(((th-fa)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);
       inCov=E.cover==='front'?d<Math.PI/3:Math.abs(d-Math.PI/2)<Math.PI/5}
@@ -352,11 +363,11 @@ const geoCache=new Map();
 function rebuild(){
   while(group.children.length){const m=group.children.pop();m.material.dispose();if(m.userData.own)m.geometry.dispose()}
   let y=0;
-  build.forEach((p,i)=>{const k=JSON.stringify(p);let g=geoCache.get(k);if(!g){g=partGeo(p);geoCache.set(k,g);if(geoCache.size>60){const f=geoCache.keys().next().value;geoCache.get(f).dispose();geoCache.delete(f)}}
+  build.forEach((P,i)=>{const p=KID?kidify(P):P;const k=JSON.stringify(p);let g=geoCache.get(k);if(!g){g=partGeo(p);geoCache.set(k,g);if(geoCache.size>60){const f=geoCache.keys().next().value;geoCache.get(f).dispose();geoCache.delete(f)}}
     const isC=p.type==='Crystal'&&p.crystal&&p.crystal.on;
     const mat=isC?new THREE.MeshPhysicalMaterial({color:p.crystal.glow,metalness:0,roughness:0.08,transparent:true,opacity:0.72,emissive:new THREE.Color(p.crystal.glow),emissiveIntensity:i===sel?0.55:0.35,flatShading:true,side:THREE.DoubleSide})
      :new THREE.MeshStandardMaterial({color:p.color,metalness:0.25,roughness:0.55,emissive:i===sel?new THREE.Color(0x2443b5):new THREE.Color(0),emissiveIntensity:i===sel?0.18:0,side:THREE.DoubleSide});
-    const m=new THREE.Mesh(g,mat);m.position.y=y;group.add(m);p._y=y;
+    const m=new THREE.Mesh(g,mat);m.position.y=y;group.add(m);P._y=y;p._y=y;
     const extras=[];if(p.type==='Guard'&&p.guard&&p.guard.on)extras.push(...guardGeo(p));if(p.type==='Activator'&&p.controls&&p.controls.on)extras.push(...controlsGeo(p).map(g=>({g,c:null})));
     if(p.type==='Pommel'&&p.gem&&p.gem.on){const G=p.gem,sz=G.size/2;let gg;
       if(G.cut==='round'){gg=new THREE.SphereGeometry(sz,24,12,0,Math.PI*2,0,Math.PI/2);gg.rotateX(Math.PI);gg.scale(1,0.7,1);gg.translate(0,0.5,0)}
@@ -446,7 +457,7 @@ function rollPart(base,pal){
   if(p.type==='Crystal'){for(const k of DECOR)p[k].on=false;rollFeature(p,'crystal');p.crystal.glow=pick0(['#7fd4ff','#b06bff','#ffd24a','#ff7a1a','#5be37a','#ff4d6d',pal[2]]);p.len=Math.round(16+r()*16)}
   if(p.type==='Emitter'){p.crown.on=r()<0.55;if(p.crown.on)rollFeature(p,'crown');p.len=Math.round(54+r()*14);if(!p.flareTop.on&&r()<0.6)rollFeature(p,'flareTop')}
   if(p.type==='Activator'){p.controls.on=r()<0.8;if(p.controls.on){rollFeature(p,'controls');p.controls.kind=pick0(Object.keys(CTRL_KINDS));p.controls.ang=56}p.len=Math.round(40+r()*30)}
-  if(p.type==='Guard'){const st=pick0(Object.keys(GUARD_STYLES));p.guard.style=st;rollFeature(p,'guard');
+  if(p.type==='Guard'){const st=pick0(KID?['aegis','halo']:Object.keys(GUARD_STYLES));p.guard.style=st;rollFeature(p,'guard');
     p.guard.n={ember:2,moonfall:2}[st]||p.guard.n;if(st==='ember'||st==='moonfall')p.guard.reach=Math.min(p.guard.reach,58);if(st==='aegis')p.guard.reach=Math.min(p.guard.reach,50);
     if(st==='eclipse')p.len=Math.max(p.len,Math.round(p.guard.reach-p.od/2+6));p.guard.accent=pal[2]}
   if(['Collar','Neck','Spacer'].includes(p.type))p.len=Math.round(10+r()*24);
@@ -544,12 +555,13 @@ function renderBladeInfo(){
   el.innerHTML=`<b>Blade</b> · inside of hilt ${b.cav.toFixed(0)} mm · collapsed ${b.L.toFixed(0)} mm · extended about ${b.inch.toFixed(1)} in (${b.ext.toFixed(0)} mm)<br>${st}`;
 }
 $('printerH').value=String(printerH);if(!$('printerH').value){$('printerH').value='250';printerH=250}
+$('kidMode').checked=KID;$('kidMode').addEventListener('change',e=>{KID=e.target.checked;try{localStorage.setItem('hw-kid',KID?'1':'0')}catch(x){}update()});
 $('printerH').addEventListener('change',e=>{printerH=+e.target.value;try{localStorage.setItem('hw-printerH',printerH)}catch(x){}rebuild()});
 const strip=p=>{const o={name:p.name,series:p.series,type:p.type,len:p.len,od:p.od,color:p.color};for(const [k,,,only] of FEATS)if(p[k]&&p[k].on&&(!only||only===p.type)){const c=Object.assign({},p[k]);delete c.on;o[k]=c}return o};
 function showRecipe(){$('recipe').value=JSON.stringify({hiltwright_recipe:1,part:strip(build[sel])},null,1)}
 async function copy(txt,msg){$('recipe').value=txt;try{await navigator.clipboard.writeText(txt);$('copyMsg').textContent=msg+' Paste it to Claude in chat.'}catch(e){$('recipe').select();$('copyMsg').textContent='Copy blocked here — the text is selected below; press Ctrl/Cmd+C.'}}
 $('copyPart').addEventListener('click',()=>copy(JSON.stringify({hiltwright_recipe:1,part:strip(build[sel])},null,1),'Part recipe copied.'));
-$('copyBuild').addEventListener('click',()=>{const b=bladeFor(build);copy(JSON.stringify({hiltwright_recipe:1,build:build.map(strip),blade:b?{hilt_inside_mm:+b.cav.toFixed(1),collapsed_mm:+b.L.toFixed(1),extended_mm:Math.round(b.ext),printer_height_mm:printerH}:null},null,1),'Build recipe copied.')});
+$('copyBuild').addEventListener('click',()=>{const b=bladeFor(build);copy(JSON.stringify({hiltwright_recipe:1,kid_friendly:KID,build:build.map(p=>strip(KID?kidify(p):p)),blade:b?{hilt_inside_mm:+b.cav.toFixed(1),collapsed_mm:+b.L.toFixed(1),extended_mm:Math.round(b.ext),printer_height_mm:printerH}:null},null,1),'Build recipe copied.')});
 function update(){renderStack();renderEditor();rebuild();save();showRecipe()}
 update();
 }
