@@ -103,9 +103,16 @@ const BORE=13.25, MINWALL_R=14.65, SOCK_R=17.75, SOCK_Z=12.5, SEAT=22;
 /* own blade v5.2: 4 nested tapered tubes, collapsed = cavity - 2, 35 mm locked overlap, outer tube shows from 51 mm up */
 /* blade-stability limits: emitter needs a 40 mm tapered throat (+14 mm for the socket) -> 54 mm minimum;
    pommel needs the 22 mm blade seat plus a floor; crown notches limited so the throat keeps its grip */
-const MIN_LEN={Emitter:54,Pommel:30,Guard:18,Crystal:16}, MAX_CROWN=8;
+const MIN_LEN={Emitter:54,Pommel:30,Guard:18,Crystal:16,Chamber:28}, MAX_CROWN=8;
+const CH_MIN={window:30,cage:30,recessed:28,capsules:40,reveal:50,emitter:56};
+const CH_STYLES={window:'Windowed chamber (crystal shows through slots)',cage:'Caged chamber (chunky bars)',recessed:'Recessed crystal (exposed ring between collars)',capsules:'Twin side capsules (two crystal bars)',reveal:'Sliding reveal (sleeve slides to show the crystal)'};
+const CH_N={window:4,cage:6,recessed:8,capsules:2,reveal:12,emitter:6};
 const clampPart=p=>{const d=blank(p.type,p.len);for(const k in d)if(p[k]===undefined)p[k]=d[k];
   if(p.type==='Guard')p.guard.on=true;if(p.type==='Crystal')p.crystal.on=true;
+  if(p.type==='Chamber'){p.chamber.on=true;if(p.chamber.style==='emitter')p.chamber.style='window'}
+  if(p.type==='Emitter'&&p.chamber.on){p.chamber.style='emitter';p.crown.on=false}
+  if(p.type!=='Chamber'&&p.type!=='Emitter')p.chamber.on=false;
+  if(p.chamber.on&&p.len<CH_MIN[p.chamber.style])p.len=CH_MIN[p.chamber.style];
   const m=MIN_LEN[p.type]||8;if(p.len<m)p.len=m;if(p.crown&&p.crown.depth>MAX_CROWN)p.crown.depth=MAX_CROWN;return p};
 const TUBES=4, OVERLAP=35, HIDDEN=51.3, MIN_BLADE=150, PRINT_MARGIN=3;
 let printerH=250;try{printerH=+(localStorage.getItem('hw-printerH')||250)||250}catch(e){}
@@ -114,8 +121,9 @@ function bladeFor(b){
   const cav=SEAT+b.slice(1).reduce((s,p)=>s+p.len,0), L=cav-2, ext=(L-HIDDEN)+(TUBES-1)*(L-OVERLAP);
   return {cav,L,ext,inch:ext/25.4,fits:L<=printerH-PRINT_MARGIN,over:Math.ceil(L-(printerH-PRINT_MARGIN)),short:L<MIN_BLADE};
 }
-const SHOW_CRYSTALS=false; /* false on the public site until crystal layouts are settled */
-const TYPES=['Pommel','Grip','Activator',...(SHOW_CRYSTALS?['Crystal']:[]),'Collar','Neck','Spacer','Guard','Emitter'];
+const SHOW_CRYSTALS=false; /* old solid crystal sections + pommel gems: still held back */
+const SHOW_CHAMBERS=true;  /* crystal chambers: crystal ring slides into a pocket, held by the part below */
+const TYPES=['Pommel','Grip','Activator',...(SHOW_CHAMBERS?['Chamber']:[]),...(SHOW_CRYSTALS?['Crystal']:[]),'Collar','Neck','Spacer','Guard','Emitter'];
 const blank=(type='Grip',len=60)=>({name:'New '+type,series:'Custom',type,len,od:44,color:'#9aa0a8',
   taper:{on:false,tip:8,len:24},flareTop:{on:false,amt:3,len:8},flareBot:{on:false,amt:3,len:6},
   bulge:{on:false,at:0.5,amt:2.5,w:4},grooves:{on:false,n:5,depth:1.6,w:3},ribs:{on:false,pitch:3,depth:1,from:6,to:6},
@@ -124,6 +132,7 @@ const blank=(type='Grip',len=60)=>({name:'New '+type,series:'Custom',type,len,od
   guard:{on:false,style:'eclipse',reach:52,n:10,thick:8,accent:'#5ec8ff'},
   controls:{on:false,kind:'button',n:2,at:0.5,ang:56,size:1},
   crystal:{on:false,n:6,peak:3,twist:0,glow:'#7fd4ff'},
+  chamber:{on:false,style:'window',n:4,glow:'#5fd0ff'},
   gem:{on:false,size:9,cut:'point',glow:'#c0392b'},
   etch:{on:false,pattern:'runes',from:8,to:8,depth:0.7,scale:1,seed:1,cover:'full'}});
 const P=(o)=>{const b=blank(o.type,o.len);for(const k in o){b[k]=(typeof o[k]==='object'&&!Array.isArray(o[k]))?Object.assign(b[k],o[k]):o[k]}return b};
@@ -184,6 +193,14 @@ const PRESETS0=[
  P({name:'Verdant Crystal 24',series:'Crystal',type:'Crystal',len:24,od:44,color:'#5be37a',crystal:{on:true,n:7,peak:3,twist:20,glow:'#5be37a'}}),
  P({name:'Gem Pommel 40',series:'Crystal',type:'Pommel',len:40,color:'#4a4d52',taper:{on:true,tip:14,len:16},grooves:{on:true,n:1,depth:1.2,w:2.5},gem:{on:true,size:11,cut:'point',glow:'#c0392b'}}),
  P({name:'Shard Gem Pommel 44',series:'Crystal',type:'Pommel',len:44,color:'#d9dde2',taper:{on:true,tip:12,len:20},gem:{on:true,size:10,cut:'shard',glow:'#7fd4ff'}}),
+ /* crystal chambers: housing threads in like any section; a clear crystal ring slides into a pocket from below
+    and the part underneath holds it in. Swap crystals by unscrewing. */
+ P({name:'Windowed Chamber 40',series:'Crystal',type:'Chamber',len:40,od:46,color:'#2b2d31',grooves:{on:true,n:2,depth:0.8,w:1.6},chamber:{on:true,style:'window',n:4,glow:'#5fd0ff'}}),
+ P({name:'Caged Chamber 40',series:'Crystal',type:'Chamber',len:40,od:46,color:'#b08d4a',chamber:{on:true,style:'cage',n:6,glow:'#5fd0ff'}}),
+ P({name:'Recessed Crystal 36',series:'Crystal',type:'Chamber',len:36,od:44,color:'#9aa0a8',chamber:{on:true,style:'recessed',n:8,glow:'#5be37a'}}),
+ P({name:'Twin Capsules 50',series:'Crystal',type:'Chamber',len:50,od:44,color:'#5a5f66',chamber:{on:true,style:'capsules',n:2,glow:'#ffb020'}}),
+ P({name:'Sliding Reveal 64',series:'Crystal',type:'Chamber',len:64,od:44,color:'#9aa0a8',chamber:{on:true,style:'reveal',n:12,glow:'#b06bff'}}),
+ P({name:'Crystal Emitter 60',series:'Crystal',type:'Emitter',len:60,od:48,color:'#b0b6be',chamber:{on:true,style:'emitter',n:6,glow:'#ffd24a'}}),
  /* hand guards (own part, threads in between grip and emitter) */
  P({name:'Eclipse Guard 32',series:'Arc',type:'Guard',len:32,od:46,color:'#1f2a44',guard:{on:true,style:'eclipse',reach:52,n:10,thick:6,accent:'#5ec8ff'}}),
  P({name:'Ember Guard 26',series:'Rune',type:'Guard',len:26,od:50,color:'#4a4d52',bulge:{on:true,at:0.5,amt:2,w:6},guard:{on:true,style:'ember',reach:58,n:2,thick:12,accent:'#c0392b'}}),
@@ -194,7 +211,7 @@ const PRESETS0=[
  P({name:'Crown Emitter 54',series:'Crown',type:'Emitter',len:54,color:'#b0b6be',flareTop:{on:true,amt:3.5,len:14},crown:{on:true,n:6,depth:7,w:22},grooves:{on:true,n:3,depth:1,w:2},flutes:{on:true,n:8,depth:1,w:10,from:21,to:22}}),
  P({name:'Still Emitter 54',series:'Still',type:'Emitter',len:54,color:'#b0b6be',flareTop:{on:true,amt:1.5,len:5},grooves:{on:true,n:2,depth:0.9,w:1.8}})
 ];
-const PRESETS=PRESETS0.filter(p=>SHOW_CRYSTALS||!(p.type==='Crystal'||(p.gem&&p.gem.on)));
+const PRESETS=PRESETS0.filter(p=>(SHOW_CRYSTALS||!(p.type==='Crystal'||(p.gem&&p.gem.on)))&&(SHOW_CHAMBERS||!(p.chamber&&p.chamber.on)));
 const clone=o=>JSON.parse(JSON.stringify(o));
 let KID=false;try{KID=localStorage.getItem('hw-kid')==='1'}catch(e){}
 /* kid-friendly view of a part: same lengths (blade unchanged), nothing sharp or pokey */
@@ -270,9 +287,42 @@ function radius(p,th,z){
     /* faceted crystal: flat sides, swelling to a peak mid-height (slope kept under 45°), optional spiral twist */
     const tw=th+(cr.twist*Math.PI/180)*(z/L),per=2*Math.PI/cr.n;let d=((tw%per)+per)%per-per/2;
     const pk=Math.min(cr.peak,L/2-1)*(1-Math.abs(2*z/L-1));r=(r+pk)*Math.cos(per/2)/Math.cos(d)}
+  const ch=p.chamber;if(ch&&ch.on){const v=chamberR(p,th,z,r);if(v!==null)return v}
   const c=p.crown;if(c.on&&p.type==='Emitter'&&z>L-c.depth&&c.n>0){const per=2*Math.PI/c.n,hw=c.w*Math.PI/360;let d=((th%per)+per)%per;d=Math.min(d,per-d);if(d<hw)return -1}
   return r;
 }
+/* crystal chamber shapes (mm). R_IN = load tube around the bore, R_POCK = crystal pocket wall */
+const R_IN=18.2,R_POCK=20.6;
+function chLayout(p){const L=p.len,R=p.od/2,st=p.chamber.style;
+  if(st==='recessed')return {wsh:4,c0:4,c1:L-8.2,col1:L-2.2,rg:R+1,rc:R+1.8};
+  if(st==='reveal'){const hc=(L-8.2-4-0.3)/2;return {wsh:4,s0:4,s1:4+hc-0.8,c0:4+hc,c1:4+2*hc,col1:L-2.2,rs:R+1.2,rc:R+2}}
+  if(st==='emitter')return {z0:22,z1:L-13,top:L-12};
+  return {z0:st==='cage'?4:5,z1:L-4-(st==='cage'?1.5:2),top:L-4}}
+function chamberR(p,th,z,r){
+  const ch=p.chamber,st=ch.style,L=p.len,R=p.od/2,o=chLayout(p);
+  if(st==='window'||st==='cage'||st==='emitter'){
+    if(st==='emitter'){if(z<16)r=Math.min(r,22);else if(z<20)r=Math.min(r,22+(R-22)*(z-16)/4)}
+    const n=Math.max(2,ch.n),per=2*Math.PI/n,w=st==='cage'?Math.max(4,2*Math.PI*R/n-6.5):(st==='emitter'?8:9);
+    let d=((th%per)+per)%per;d=Math.min(d,per-d);const u=d*R;
+    if(z>o.z0&&u<w/2&&z<o.z1-u)return R_POCK-1.6;return r}  /* recess drawn behind the crystal so it shows through */
+  if(st==='recessed'){if(z<o.wsh)return o.rc-(z>o.wsh-1?z-(o.wsh-1):0);if(z<o.c1)return R_IN;if(z<o.col1)return o.rc;return r}
+  if(st==='reveal'){if(z<o.wsh)return o.rc;if(z<o.s1){const k=(z-o.s0-3)/((o.s1-o.s0-6.6)/2);const g=k>=0&&k<=2.2&&(k%1)<0.25;return o.rs-(g?0.7:0)}
+    if(z<o.c0)return R_IN;if(z<o.c1)return R_IN;if(z<o.col1)return o.rc;return r}
+  return null}
+function chamberExtras(p){
+  const ch=p.chamber,st=ch.style,L=p.len,R=p.od/2,o=chLayout(p),out=[],G=ch.glow;
+  const cylAt=(r,h,y0,n)=>{const g=new THREE.CylinderGeometry(r,r,h,n,1,false);g.translate(0,y0+h/2,0);return g};
+  if(st==='window'||st==='cage')out.push({g:cylAt(R_POCK-0.25,o.top-0.2,0,12),c:G,glow:true});
+  else if(st==='emitter')out.push({g:cylAt(R_POCK-0.25,o.top-0.2,0,12),c:G,glow:true});
+  else if(st==='recessed')out.push({g:cylAt(o.rg,o.c1-o.c0-0.3,o.c0,8),c:G,glow:true});
+  else if(st==='reveal')out.push({g:cylAt(20.3,o.c1-o.c0,o.c0,12),c:G,glow:true});
+  else if(st==='capsules'){const z0=9,h=L-z0;
+    for(const a of [Math.PI/2,-Math.PI/2]){
+      const fr=new THREE.BoxGeometry(7.5,h,17);fr.translate(22.75,z0+h/2,0);fr.rotateY(a);out.push({g:fr,c:null});
+      const wd=new THREE.BoxGeometry(0.6,h-10,8);wd.translate(26.55,z0+6+(h-10)/2,0);wd.rotateY(a);out.push({g:wd,c:G,glow:true});
+      const sh=new THREE.Shape();sh.moveTo(R-0.5,z0-(26.5-R));sh.lineTo(26.5,z0);sh.lineTo(R-0.5,z0);sh.closePath();
+      const wg=new THREE.ExtrudeGeometry(sh,{depth:17,bevelEnabled:false});wg.translate(0,0,-8.5);wg.rotateY(a);out.push({g:wg,c:null})}}
+  return out}
 function checks(p){
   const w=[];let minR=99,minSock=99;
   for(let z=0;z<=p.len;z+=0.5)for(let i=0;i<48;i++){const th=i/48*2*Math.PI,r=radius(p,th,z);if(r<0)continue;
@@ -296,7 +346,7 @@ const rim=new THREE.DirectionalLight(0xbcc8ff,0.45);rim.position.set(-400,200,-3
 const group=new THREE.Group();scene.add(group);
 let yaw=0.6,pitch=0.12,dist=900,target=new THREE.Vector3();
 function partGeo(p){
-  const et=p.etch&&p.etch.on, NT=et?360:(p.knurl.on?144:112), dz=et?0.25:0.5, L=p.len, NZ=Math.max(2,Math.ceil(L/dz)), pos=[],idx=[];
+  const et=p.etch&&p.etch.on, NT=et?360:(p.knurl.on?144:(p.chamber&&p.chamber.on?240:112)), dz=(et||(p.chamber&&p.chamber.on))?0.25:0.5, L=p.len, NZ=Math.max(2,Math.ceil(L/dz)), pos=[],idx=[];
   const ring=(z,rf)=>{for(let i=0;i<NT;i++){const th=i/NT*2*Math.PI;let r=rf(th,z);pos.push(r*Math.cos(th),z,r*Math.sin(th))}};
   // outer surface (crown cut shown as dropping to the bore)
   for(let j=0;j<=NZ;j++){const z=j/NZ*L;ring(z,(th,z)=>{const r=radius(p,th,z);return r<0?BORE+0.6:r})}
@@ -368,12 +418,12 @@ function rebuild(){
     const mat=isC?new THREE.MeshPhysicalMaterial({color:p.crystal.glow,metalness:0,roughness:0.08,transparent:true,opacity:0.72,emissive:new THREE.Color(p.crystal.glow),emissiveIntensity:i===sel?0.55:0.35,flatShading:true,side:THREE.DoubleSide})
      :new THREE.MeshStandardMaterial({color:p.color,metalness:0.25,roughness:0.55,emissive:i===sel?new THREE.Color(0x2443b5):new THREE.Color(0),emissiveIntensity:i===sel?0.18:0,side:THREE.DoubleSide});
     const m=new THREE.Mesh(g,mat);m.position.y=y;group.add(m);P._y=y;p._y=y;
-    const extras=[];if(p.type==='Guard'&&p.guard&&p.guard.on)extras.push(...guardGeo(p));if(p.type==='Activator'&&p.controls&&p.controls.on)extras.push(...controlsGeo(p).map(g=>({g,c:null})));
+    const extras=[];if(p.type==='Guard'&&p.guard&&p.guard.on)extras.push(...guardGeo(p));if(p.type==='Activator'&&p.controls&&p.controls.on)extras.push(...controlsGeo(p).map(g=>({g,c:null})));if(p.chamber&&p.chamber.on)extras.push(...chamberExtras(p));
     if(p.type==='Pommel'&&p.gem&&p.gem.on){const G=p.gem,sz=G.size/2;let gg;
       if(G.cut==='round'){gg=new THREE.SphereGeometry(sz,24,12,0,Math.PI*2,0,Math.PI/2);gg.rotateX(Math.PI);gg.scale(1,0.7,1);gg.translate(0,0.5,0)}
       else{gg=new THREE.OctahedronGeometry(sz);gg.scale(1,G.cut==='shard'?1.8:1.1,1);gg.translate(0,-sz*(G.cut==='shard'?1.8:1.1)+2,0)}
       const tip=p.taper.on?p.taper.tip/2:p.od/2;if(tip<sz+1.5)gg.translate(0,0,0);extras.push({g:gg,c:G.glow})}
-    extras.forEach(e=>{const m2=e.c?new THREE.MeshStandardMaterial({color:e.c,metalness:0.15,roughness:0.3,emissive:new THREE.Color(e.c),emissiveIntensity:0.25,side:THREE.DoubleSide}):mat.clone();const em=new THREE.Mesh(e.g,m2);em.position.y=y;em.userData.own=true;group.add(em)});
+    extras.forEach(e=>{const m2=e.glow?new THREE.MeshPhysicalMaterial({color:e.c,metalness:0,roughness:0.08,transparent:true,opacity:0.8,emissive:new THREE.Color(e.c),emissiveIntensity:i===sel?0.6:0.4,flatShading:true}):e.c?new THREE.MeshStandardMaterial({color:e.c,metalness:0.15,roughness:0.3,emissive:new THREE.Color(e.c),emissiveIntensity:0.25,side:THREE.DoubleSide}):mat.clone();const em=new THREE.Mesh(e.g,m2);em.position.y=y;em.userData.own=true;group.add(em)});
     y+=p.len});
   const bd=bladeFor(build);bladeLen=bd?Math.max(100,bd.ext):760;
   if(showBlade){const bl=new THREE.Mesh(new THREE.CylinderGeometry(7.7,12.2,bladeLen,48,1,true),new THREE.MeshStandardMaterial({color:0x8fd14f,transparent:true,opacity:0.55,roughness:0.4,side:THREE.DoubleSide}));bl.position.y=y+bladeLen/2;group.add(bl)}
@@ -410,7 +460,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(80,Math.min(400
 /* ---------- UI ---------- */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CAT_LABEL={Crystal:'Power crystals',Guard:'Hand guards',Pommel:'Pommels',Grip:'Grips (handle)',Activator:'Activators (switch section)',Collar:'Collars',Neck:'Necks',Spacer:'Spacers',Emitter:'Emitters'};
+const CAT_LABEL={Chamber:'Crystal chambers',Crystal:'Power crystals',Guard:'Hand guards',Pommel:'Pommels',Grip:'Grips (handle)',Activator:'Activators (switch section)',Collar:'Collars',Neck:'Necks',Spacer:'Spacers',Emitter:'Emitters'};
 const catsPresent=[...TYPES].reverse().filter(t=>PRESETS.some(p=>p.type===t));
 $('addType').innerHTML=catsPresent.map(t=>`<option value="${t}">${CAT_LABEL[t]} (${PRESETS.filter(p=>p.type===t).length})</option>`).join('');
 function fillParts(){const t=$('addType').value;
@@ -465,6 +515,9 @@ function rollPart(base,pal){
   if(p.type!=='Crystal'&&p.type!=='Guard'&&r()<0.35&&p.len>=24){rollFeature(p,'etch');p.etch.pattern=pick0(Object.keys(ETCH_PATTERNS));p.etch.cover=pick0(['full','full','front','sides']);
     p.etch.from=Math.round(Math.min(p.etch.from,p.len*0.3));p.etch.to=Math.round(Math.min(p.etch.to,p.len*0.3));p.etch.scale=+(0.8+r()*0.6).toFixed(2);p.ribs.on=false;p.knurl.on=false}
   if(p.type==='Crystal'){p.name='Rolled Crystal '+p.len;p.series='Rolled';return clampPart(p)}
+  if(p.type==='Chamber'){for(const k of DECOR)p[k].on=false;p.etch.on=false;const st=pick0(Object.keys(CH_STYLES));p.chamber.style=st;p.chamber.n=CH_N[st];p.od=['window','cage'].includes(st)?46:44;
+    p.len=Math.round(CH_MIN[st]+r()*12);p.chamber.glow=pick0(['#5fd0ff','#b06bff','#ffd24a','#ff7a1a','#5be37a','#ff4d6d',pal[2]]);p.color=r()<0.5?pal[0]:pal[1];p.name='Rolled '+st[0].toUpperCase()+st.slice(1)+' Chamber '+p.len;p.series='Rolled';return clampPart(p)}
+  if(p.type==='Emitter'&&SHOW_CHAMBERS&&r()<0.15){p.chamber.on=true;p.chamber.n=6;p.chamber.glow=pick0(['#5fd0ff','#ffd24a','#5be37a',pal[2]]);p.crown.on=false;p.od=48;p.len=Math.max(p.len,60)}
   p.color=p.type==='Grip'||p.type==='Activator'?pal[0]:(r()<0.5?pal[1]:pal[0]);
   if(p.type==='Pommel'||p.type==='Emitter')p.color=pal[1];
   p.name=(p.type==='Guard'?GUARD_STYLES[p.guard.style].split(' ')[0]:'Rolled')+' '+p.type+' '+p.len;p.series='Rolled';
@@ -476,7 +529,7 @@ function randomBuild(){
   for(let t=0;t<500;t++){
     const pal=pick0(PALETTES),target=MIN_BLADE+Math.random()*(maxL-MIN_BLADE);   /* any length: kid-size to full */
     const mids=[];const nm=Math.floor(Math.random()*4);
-    for(let i=0;i<nm;i++)mids.push(pick0(['Activator','Activator','Collar','Neck','Spacer','Grip',...(SHOW_CRYSTALS?['Crystal']:[])]));
+    for(let i=0;i<nm;i++)mids.push(pick0(['Activator','Activator','Collar','Neck','Spacer','Grip',...(SHOW_CRYSTALS?['Crystal']:[]),...(SHOW_CHAMBERS?['Chamber']:[])]));
     const types=['Pommel',...(chance(0.85)?['Grip']:[]),...mids.sort(()=>Math.random()-0.5),...(chance(0.4)?['Guard']:[]),'Emitter'];
     const parts=types.map(ty=>rollPart(pick0(of(ty)),pal));
     const g=parts.find(p=>p.type==='Grip');let b=bladeFor(parts);
@@ -505,6 +558,7 @@ const FEATS=[
  ['panels','Raised panels',[S('n','Count',1,6,1,''),S('raise','Raise',0.5,4,0.25),S('ang','Panel width',6,55,1,'°'),S('from','Start from bottom',2,40,1),S('to','Stop from top',2,40,1)]],
  ['crown','Notched top (emitter)',[S('n','Notches',3,12,1,''),S('depth','Depth',2,MAX_CROWN,0.5),S('w','Width',6,40,1,'°')],'Emitter'],
  ['guard','Hand guard',[S('reach','Reach from centre',34,70,1),S('n','Count (segments, arms, fins, spokes)',2,12,1,''),S('thick','Thickness',4,14,0.5)],'Guard'],
+ ['chamber','Crystal chamber',[S('n','Openings / bars',2,8,1,'')],['Chamber','Emitter']],
  ['crystal','Crystal shape',[S('n','Facets',4,12,1,''),S('peak','Swell at middle',0,8,0.25),S('twist','Twist',0,90,1,'°')],'Crystal'],
  ...(SHOW_CRYSTALS?[]:[]),['gem','Pommel gem',[S('size','Gem size',6,16,0.5)],'Pommel'],
  ['etch','Etching',[S('from','Clear at bottom',0,80,1),S('to','Clear at top',0,80,1),S('depth','Depth',0.4,1.2,0.05),S('scale','Pattern size',0.6,2,0.05,''),S('seed','Variation',1,30,1,'')]],
@@ -520,9 +574,9 @@ function renderEditor(){
    <div class="sl"><label for="f-name">Name</label><input type="text" id="f-name" value="${esc(p.name)}" style="grid-column:1/-1"></div>
    <div class="two"><div class="sl"><label for="f-type">Type</label><select id="f-type" style="grid-column:1/-1">${TYPES.map(t=>`<option${t===p.type?' selected':''}>${t}</option>`).join('')}</select></div>
    <div class="sl"><label for="f-color">Print colour</label><input type="color" id="f-color" value="${esc(p.color)}"></div></div>
-   ${sl('len','Length',MIN_LEN[p.type]||8,200,1,'mm',p.len)}${MIN_LEN[p.type]?`<p class="note" style="margin-top:-4px">${p.type==='Emitter'?'54 mm minimum: shorter emitters can\'t hold the blade steady.':'30 mm minimum: room for the 22 mm blade seat.'}</p>`:''}${sl('od','Body diameter',36,52,0.5,'mm',p.od)}
+   ${sl('len','Length',MIN_LEN[p.type]||8,200,1,'mm',p.len)}${MIN_LEN[p.type]?`<p class="note" style="margin-top:-4px">${p.type==='Emitter'?'54 mm minimum: shorter emitters can\'t hold the blade steady.':p.type==='Chamber'?'Minimum length depends on the chamber style.':'30 mm minimum: room for the 22 mm blade seat.'}</p>`:''}${sl('od','Body diameter',36,52,0.5,'mm',p.od)}
    ${w.map(x=>`<p class="warn">${esc(x)}</p>`).join('')}
-   ${FEATS.filter(f=>(!f[3]||f[3]===p.type)&&(SHOW_CRYSTALS||!['gem','crystal'].includes(f[0]))).map(([k,lab,sls])=>`<fieldset><legend><input type="checkbox" id="on-${k}" data-k="${k}"${p[k].on?' checked':''}><label for="on-${k}">${lab}</label></legend>${p[k].on?sls.map(s=>sl(k+'.'+s.path,s.label,s.min,s.max,s.step,s.unit,p[k][s.path])).join('')+(k==='panels'?`<label class="note"><input type="checkbox" id="pslot"${p.panels.slot?' checked':''}> Recessed slot in each panel</label>`:'')+(k==='guard'?`<div class="sl"><label for="gstyle">Style</label><select id="gstyle" style="grid-column:1/-1">${Object.entries(GUARD_STYLES).map(([v,t])=>`<option value="${v}"${p.guard.style===v?' selected':''}>${t}</option>`).join('')}</select></div><div class="sl"><label for="gacc">Accent colour (glow band, gem, studs)</label><input type="color" id="gacc" value="${esc(p.guard.accent)}"></div>`:'')+(k==='etch'?`<div class="two"><div class="sl"><label for="epat">Pattern</label><select id="epat" style="grid-column:1/-1">${Object.entries(ETCH_PATTERNS).map(([v,t])=>`<option value="${v}"${p.etch.pattern===v?' selected':''}>${t}</option>`).join('')}</select></div><div class="sl"><label for="ecov">Where</label><select id="ecov" style="grid-column:1/-1">${Object.entries(ETCH_COVER).map(([v,t])=>`<option value="${v}"${p.etch.cover===v?' selected':''}>${t}</option>`).join('')}</select></div></div><p class="note">Engraved into the surface, 0.4–1.2 mm deep, so it prints cleanly upright. "Variation" reshuffles runes and circuits.</p>`:'')+(k==='crystal'?`<div class="sl"><label for="cglow">Glow colour (preview)</label><input type="color" id="cglow" value="${esc(p.crystal.glow)}"></div><p class="note">Print this part in clear or translucent filament. It threads in like any section and the blade passes through its centre.</p>`:'')+(k==='gem'?`<div class="sl"><label for="gcut">Cut</label><select id="gcut" style="grid-column:1/-1">${Object.entries(GEM_CUTS).map(([v,t])=>`<option value="${v}"${p.gem.cut===v?' selected':''}>${t}</option>`).join('')}</select></div><div class="sl"><label for="gglow">Gem colour</label><input type="color" id="gglow" value="${esc(p.gem.glow)}"></div><p class="note">The gem prints separately in translucent filament and presses into a socket in the pommel tip. No glue or hardware.</p>`:'')+(k==='controls'?`<div class="sl"><label for="ckind">Style</label><select id="ckind" style="grid-column:1/-1">${Object.entries(CTRL_KINDS).map(([v,t])=>`<option value="${v}"${p.controls.kind===v?' selected':''}>${t}</option>`).join('')}</select></div>`:''):''}</fieldset>`).join('')}
+   ${FEATS.filter(f=>(!f[3]||[].concat(f[3]).includes(p.type))&&(f[0]!=='chamber'||SHOW_CHAMBERS)&&(SHOW_CRYSTALS||!['gem','crystal'].includes(f[0]))).map(([k,lab,sls])=>`<fieldset><legend><input type="checkbox" id="on-${k}" data-k="${k}"${p[k].on?' checked':''}><label for="on-${k}">${lab}</label></legend>${p[k].on?sls.map(s=>sl(k+'.'+s.path,s.label,s.min,s.max,s.step,s.unit,p[k][s.path])).join('')+(k==='panels'?`<label class="note"><input type="checkbox" id="pslot"${p.panels.slot?' checked':''}> Recessed slot in each panel</label>`:'')+(k==='guard'?`<div class="sl"><label for="gstyle">Style</label><select id="gstyle" style="grid-column:1/-1">${Object.entries(GUARD_STYLES).map(([v,t])=>`<option value="${v}"${p.guard.style===v?' selected':''}>${t}</option>`).join('')}</select></div><div class="sl"><label for="gacc">Accent colour (glow band, gem, studs)</label><input type="color" id="gacc" value="${esc(p.guard.accent)}"></div>`:'')+(k==='etch'?`<div class="two"><div class="sl"><label for="epat">Pattern</label><select id="epat" style="grid-column:1/-1">${Object.entries(ETCH_PATTERNS).map(([v,t])=>`<option value="${v}"${p.etch.pattern===v?' selected':''}>${t}</option>`).join('')}</select></div><div class="sl"><label for="ecov">Where</label><select id="ecov" style="grid-column:1/-1">${Object.entries(ETCH_COVER).map(([v,t])=>`<option value="${v}"${p.etch.cover===v?' selected':''}>${t}</option>`).join('')}</select></div></div><p class="note">Engraved into the surface, 0.4–1.2 mm deep, so it prints cleanly upright. "Variation" reshuffles runes and circuits.</p>`:'')+(k==='crystal'?`<div class="sl"><label for="cglow">Glow colour (preview)</label><input type="color" id="cglow" value="${esc(p.crystal.glow)}"></div><p class="note">Print this part in clear or translucent filament. It threads in like any section and the blade passes through its centre.</p>`:'')+(k==='chamber'?`${p.type==='Chamber'?`<div class="sl"><label for="chstyle">Style</label><select id="chstyle" style="grid-column:1/-1">${Object.entries(CH_STYLES).map(([v,t])=>`<option value="${v}"${p.chamber.style===v?' selected':''}>${t}</option>`).join('')}</select></div>`:''}<div class="sl"><label for="chglow">Crystal colour (preview)</label><input type="color" id="chglow" value="${esc(p.chamber.glow)}"></div><p class="note">Print the crystal in clear or translucent filament. It slides up into the housing from below, and the part underneath holds it in, so there's no glue and you can swap colours.${p.chamber.style==='capsules'?' The two crystal bars slide into the side pods from the top before the next part goes on.':''}${p.chamber.style==='reveal'?' The sleeve slides by hand to cover or show the crystal.':''}${p.chamber.style==='emitter'?' The blade throat and lock are unchanged; no notches on top.':''} Minimum length ${CH_MIN[p.chamber.style]} mm.</p>`:'')+(k==='gem'?`<div class="sl"><label for="gcut">Cut</label><select id="gcut" style="grid-column:1/-1">${Object.entries(GEM_CUTS).map(([v,t])=>`<option value="${v}"${p.gem.cut===v?' selected':''}>${t}</option>`).join('')}</select></div><div class="sl"><label for="gglow">Gem colour</label><input type="color" id="gglow" value="${esc(p.gem.glow)}"></div><p class="note">The gem prints separately in translucent filament and presses into a socket in the pommel tip. No glue or hardware.</p>`:'')+(k==='controls'?`<div class="sl"><label for="ckind">Style</label><select id="ckind" style="grid-column:1/-1">${Object.entries(CTRL_KINDS).map(([v,t])=>`<option value="${v}"${p.controls.kind===v?' selected':''}>${t}</option>`).join('')}</select></div>`:''):''}</fieldset>`).join('')}
    <p class="note">Joints, the 26.5 mm blade bore, pommel seat and emitter mouth are added automatically when Claude builds the file.</p>`;
   bindEditor();
 }
@@ -533,13 +587,15 @@ function bindEditor(){
   ed.querySelectorAll('input[type=range]').forEach(r=>r.addEventListener('input',()=>{const [a,b]=r.dataset.p.split('.');const v=+r.value;if(b)p[a][b]=v;else p[a]=v;
     const st=+r.step;r.nextElementSibling.textContent=v.toFixed(st<1?(st<0.1?2:1):0)+(r.nextElementSibling.textContent.match(/ (mm|°)$/)?.[0]||'');
     clearTimeout(tmr);tmr=setTimeout(()=>{rebuild();renderStack();save();showRecipe();const w=checks(p);ed.querySelectorAll('.warn').forEach(x=>x.remove());const anchor=ed.querySelector('fieldset');w.forEach(t=>{const el=document.createElement('p');el.className='warn';el.textContent=t;anchor.before(el)})},60)}));
-  ed.querySelectorAll('legend input[type=checkbox]').forEach(c=>c.addEventListener('change',()=>{p[c.dataset.k].on=c.checked;update()}));
+  ed.querySelectorAll('legend input[type=checkbox]').forEach(c=>c.addEventListener('change',()=>{p[c.dataset.k].on=c.checked;if(c.dataset.k==='chamber'||c.dataset.k==='crown')clampPart(p);update()}));
   const ps=$('pslot');if(ps)ps.addEventListener('change',()=>{p.panels.slot=ps.checked;update()});
   const gs=$('gstyle');if(gs)gs.addEventListener('change',()=>{p.guard.style=gs.value;const dn={eclipse:10,ember:2,aegis:6,moonfall:2,halo:4,reactor:8};p.guard.n=dn[gs.value];update()});
   const ga=$('gacc');if(ga)ga.addEventListener('input',()=>{p.guard.accent=ga.value;rebuild();save();showRecipe()});
   const ep=$('epat');if(ep)ep.addEventListener('change',()=>{p.etch.pattern=ep.value;update()});
   const ec=$('ecov');if(ec)ec.addEventListener('change',()=>{p.etch.cover=ec.value;update()});
   const cg=$('cglow');if(cg)cg.addEventListener('input',()=>{p.crystal.glow=cg.value;rebuild();save();showRecipe()});
+  const cs=$('chstyle');if(cs)cs.addEventListener('change',()=>{p.chamber.style=cs.value;p.chamber.n=CH_N[cs.value];if(['recessed','reveal'].includes(cs.value))p.od=44;clampPart(p);update()});
+  const chg=$('chglow');if(chg)chg.addEventListener('input',()=>{p.chamber.glow=chg.value;rebuild();save();showRecipe()});
   const gc=$('gcut');if(gc)gc.addEventListener('change',()=>{p.gem.cut=gc.value;update()});
   const gg=$('gglow');if(gg)gg.addEventListener('input',()=>{p.gem.glow=gg.value;rebuild();save();showRecipe()});
   const ck=$('ckind');if(ck)ck.addEventListener('change',()=>{p.controls.kind=ck.value;update()});
@@ -557,7 +613,7 @@ function renderBladeInfo(){
 $('printerH').value=String(printerH);if(!$('printerH').value){$('printerH').value='250';printerH=250}
 $('kidMode').checked=KID;$('kidMode').addEventListener('change',e=>{KID=e.target.checked;try{localStorage.setItem('hw-kid',KID?'1':'0')}catch(x){}update()});
 $('printerH').addEventListener('change',e=>{printerH=+e.target.value;try{localStorage.setItem('hw-printerH',printerH)}catch(x){}rebuild()});
-const strip=p=>{const o={name:p.name,series:p.series,type:p.type,len:p.len,od:p.od,color:p.color};for(const [k,,,only] of FEATS)if(p[k]&&p[k].on&&(!only||only===p.type)){const c=Object.assign({},p[k]);delete c.on;o[k]=c}return o};
+const strip=p=>{const o={name:p.name,series:p.series,type:p.type,len:p.len,od:p.od,color:p.color};for(const [k,,,only] of FEATS)if(p[k]&&p[k].on&&(!only||[].concat(only).includes(p.type))){const c=Object.assign({},p[k]);delete c.on;o[k]=c}return o};
 function showRecipe(){$('recipe').value=JSON.stringify({hiltwright_recipe:1,part:strip(build[sel])},null,1)}
 async function copy(txt,msg){$('recipe').value=txt;try{await navigator.clipboard.writeText(txt);$('copyMsg').textContent=msg+' Paste it to Claude in chat.'}catch(e){$('recipe').select();$('copyMsg').textContent='Copy blocked here — the text is selected below; press Ctrl/Cmd+C.'}}
 $('copyPart').addEventListener('click',()=>copy(JSON.stringify({hiltwright_recipe:1,part:strip(build[sel])},null,1),'Part recipe copied.'));
